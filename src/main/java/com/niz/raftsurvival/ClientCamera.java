@@ -1,0 +1,33 @@
+package com.niz.raftsurvival;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.KeyMapping;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.client.event.CalculateDetachedCameraDistanceEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import org.lwjgl.glfw.GLFW;
+
+public class ClientCamera {
+    private static final KeyMapping FAR = key("far", GLFW.GLFW_KEY_O);
+    private static final KeyMapping NEAR = key("near", GLFW.GLFW_KEY_U);
+    private static float extra = 0;
+
+    private static KeyMapping key(String name, int code) {
+        return new KeyMapping("key.raftsurvival." + name, InputConstants.Type.KEYSYM, code, "key.categories.raftsurvival");
+    }
+
+    public static void init(IEventBus modBus) {
+        modBus.addListener((RegisterKeyMappingsEvent e) -> {
+            e.register(FAR);
+            e.register(NEAR);
+        });
+        NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> {
+            while (FAR.consumeClick()) extra = Math.min(extra + 2, 28);
+            while (NEAR.consumeClick()) extra = Math.max(extra - 2, 0);
+        });
+        // third person view (F5) only
+        NeoForge.EVENT_BUS.addListener((CalculateDetachedCameraDistanceEvent e) -> e.setDistance(e.getDistance() + extra));
+    }
+}

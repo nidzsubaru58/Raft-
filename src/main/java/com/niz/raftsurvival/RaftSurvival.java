@@ -1,0 +1,98 @@
+package com.niz.raftsurvival;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.levelgen.FlatLevelSource;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.loading.FMLEnvironment;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import net.neoforged.neoforge.registries.DeferredBlock;
+import net.neoforged.neoforge.registries.DeferredItem;
+import net.neoforged.neoforge.registries.DeferredRegister;
+
+@Mod(RaftSurvival.MODID)
+public class RaftSurvival {
+    public static final String MODID = "raftsurvival";
+    public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(MODID);
+    public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(MODID);
+
+    public static final DeferredBlock<SteeringWheelBlock> WHEEL = BLOCKS.register("steering_wheel",
+            () -> new SteeringWheelBlock(wood().noOcclusion()));
+    public static final DeferredBlock<EngineBlock> ENGINE = BLOCKS.register("engine",
+            () -> new EngineBlock(BlockBehaviour.Properties.of().strength(3.5F).sound(SoundType.METAL)));
+    public static final DeferredBlock<net.minecraft.world.level.block.Block> FLOATER = BLOCKS.registerSimpleBlock("floater", wood());
+    public static final DeferredItem<Item> OIL = ITEMS.registerSimpleItem("oil");
+
+    static {
+        ITEMS.registerSimpleBlockItem("steering_wheel", WHEEL);
+        ITEMS.registerSimpleBlockItem("engine", ENGINE);
+        ITEMS.registerSimpleBlockItem("floater", FLOATER);
+    }
+
+    private static BlockBehaviour.Properties wood() {
+        return BlockBehaviour.Properties.of().strength(2.0F).sound(SoundType.WOOD);
+    }
+
+    public RaftSurvival(IEventBus modBus) {
+        BLOCKS.register(modBus);
+        ITEMS.register(modBus);
+        modBus.addListener(RaftSurvival::creativeTab);
+        NeoForge.EVENT_BUS.addListener((LevelTickEvent.Post e) -> {
+            if (e.getLevel() instanceof ServerLevel level) Ships.tick(level);
+        });
+        NeoForge.EVENT_BUS.addListener((ServerStoppedEvent e) -> Ships.clear());
+        NeoForge.EVENT_BUS.addListener(RaftSurvival::firstJoin);
+        if (FMLEnvironment.dist == Dist.CLIENT) ClientCamera.init(modBus);
+    }
+
+    private static void creativeTab(BuildCreativeModeTabContentsEvent e) {
+        if (e.getTabKey() == CreativeModeTabs.FUNCTIONAL_BLOCKS) {
+            e.accept(WHEEL.get());
+            e.accept(ENGINE.get());
+            e.accept(FLOATER.get());
+            e.accept(OIL.get());
+        }
+    }
+
+    // Raft World: build a 5x5 starter raft the first time a player joins
+    private static void firstJoin(PlayerEvent.PlayerLoggedInEvent e) {
+        if (!(e.getEntity() instanceof ServerPlayer player)) return;
+        ServerLevel level = player.serverLevel();
+        if (level.dimension() != Level.OVERWORLD) return;
+        if (!(level.getChunkSource().getGenerator() instanceof FlatLevelSource)) return;
+        CompoundTag saved = player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
+        if (saved.getBoolean("raftsurvival_started")) return;
+
+        BlockPos c = new BlockPos(player.getBlockX(), 62, player.getBlockZ());
+        boolean hasRaft = level.getBlockState(c).is(Blocks.OAK_PLANKS);
+        if (!hasRaft) {
+            if (!level.getBlockState(c).is(Blocks.WATER)) return;
+            for (int x = -2; x <= 2; x++) {
+                for (int z = -2; z <= 2; z++) {
+                    boolean corner = Math.abs(x) == 2 && Math.abs(z) == 2;
+                    level.setBlockAndUpdate(c.offset(x, 0, z),
+                            corner ? FLOATER.get().defaultBlockState() : Blocks.OAK_PLANKS.defaultBlockState());
+                }
+            }
+            level.setBlockAndUpdate(c.offset(0, 1, -2), WHEEL.get().defaultBlockState());
+        }
+        player.teleportTo(c.getX() + 0.5, 63, c.getZ() + 0.5);
+        saved.putBoolean("raftsurvival_started", true);
+        player.getPersistentData().put(Player.PERSISTED_NBT_TAG, saved);
+    }
+}
