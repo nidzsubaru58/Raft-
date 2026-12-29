@@ -3,6 +3,8 @@ package com.niz.raftsurvival;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.neoforged.bus.api.IEventBus;
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
@@ -38,6 +40,8 @@ public class ClientCamera {
             ShipRenderer.HUBS.forEach(e::register);
             ShipRenderer.BLADES.forEach(e::register);
         });
+        modBus.addListener((RegisterGuiLayersEvent e) -> e.registerAboveAll(
+                ResourceLocation.fromNamespaceAndPath(RaftSurvival.MODID, "ship_hud"), ShipHud::render));
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> {
             while (FAR.consumeClick()) extra = Math.min(extra + 2, 28);
             while (NEAR.consumeClick()) extra = Math.max(extra - 2, 0);

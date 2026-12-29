@@ -19,14 +19,14 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 
 public class HelmMenu extends AbstractContainerMenu {
-    public static final int ASSEMBLE = 0, DISASSEMBLE = 1, ALIGN = 2;
+    public static final int ASSEMBLE = 0, DISASSEMBLE = 1, ALIGN = 2, ANCHOR = 3;
     private final BlockPos wheel;
     private final ShipEntity ship;
     // blocks, floaters, oil, sailing, coal, propellers
     private final ContainerData data;
 
     public HelmMenu(int id, Inventory inventory) {
-        this(id, null, null, new SimpleContainerData(6));
+        this(id, null, null, new SimpleContainerData(8));
     }
 
     private HelmMenu(int id, BlockPos wheel, ShipEntity ship, ContainerData data) {
@@ -39,7 +39,7 @@ public class HelmMenu extends AbstractContainerMenu {
 
     public static void open(Player player, BlockPos wheel, ShipEntity ship) {
         if (!(player.level() instanceof ServerLevel level)) return;
-        SimpleContainerData data = new SimpleContainerData(6);
+        SimpleContainerData data = new SimpleContainerData(8);
         List<BlockState> states = new ArrayList<>();
         List<CompoundTag> engines = new ArrayList<>();
         if (ship != null) {
@@ -48,6 +48,7 @@ public class HelmMenu extends AbstractContainerMenu {
                 if (ship.blocks().get(pos).is(RaftSurvival.ENGINE.get())) engines.add(tag);
             });
             data.set(3, 1);
+            data.set(7, ship.isAnchored() ? 1 : 0);
         } else {
             Set<BlockPos> found = Ships.scan(level, wheel);
             if (found != null) {
@@ -62,6 +63,7 @@ public class HelmMenu extends AbstractContainerMenu {
         for (BlockState s : states) {
             data.set(0, data.get(0) + 1);
             if (s.is(RaftSurvival.FLOATER.get())) data.set(1, data.get(1) + 1);
+            if (s.is(RaftSurvival.ANCHOR.get())) data.set(6, 1);
             if (s.getBlock() instanceof PropellerBlock) data.set(5, data.get(5) + 1);
         }
         for (CompoundTag tag : engines) {
@@ -80,6 +82,8 @@ public class HelmMenu extends AbstractContainerMenu {
     public boolean sailing() { return data.get(3) == 1; }
     public int coal() { return data.get(4); }
     public int propellers() { return data.get(5); }
+    public boolean hasAnchor() { return data.get(6) == 1; }
+    public boolean anchored() { return data.get(7) == 1; }
 
     @Override
     public boolean clickMenuButton(Player player, int button) {
@@ -92,6 +96,11 @@ public class HelmMenu extends AbstractContainerMenu {
         if (button == DISASSEMBLE && ship != null) {
             player.closeContainer();
             ship.disassemble();
+            return true;
+        }
+        if (button == ANCHOR && ship != null) {
+            player.closeContainer();
+            ship.toggleAnchor();
             return true;
         }
         if (button == ALIGN && ship != null) {

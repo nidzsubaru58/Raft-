@@ -49,6 +49,8 @@ public class RaftSurvival {
             propeller("small", 0.04), propeller("medium", 0.07), propeller("large", 0.10),
             propeller("huge", 0.14), propeller("huge_plus", 0.18));
     public static final DeferredBlock<net.minecraft.world.level.block.Block> FLOATER = BLOCKS.registerSimpleBlock("floater", wood());
+    public static final DeferredBlock<net.minecraft.world.level.block.Block> ANCHOR =
+            BLOCKS.registerSimpleBlock("anchor", BlockBehaviour.Properties.of().strength(3.0F).sound(SoundType.METAL));
     public static final DeferredItem<Item> OIL = ITEMS.registerSimpleItem("oil");
 
     public static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(Registries.ENTITY_TYPE, MODID);
@@ -70,6 +72,7 @@ public class RaftSurvival {
 
     static {
         ITEMS.registerSimpleBlockItem("pipe", PIPE);
+        ITEMS.registerSimpleBlockItem("anchor", ANCHOR);
         PROPELLERS.forEach(p -> ITEMS.registerSimpleBlockItem(p.getId().getPath(), p));
         ITEMS.registerSimpleBlockItem("steering_wheel", WHEEL);
         ITEMS.registerSimpleBlockItem("engine", ENGINE);
@@ -113,6 +116,7 @@ public class RaftSurvival {
             e.accept(FLOATER.get());
             e.accept(OIL.get());
             e.accept(PIPE.get());
+            e.accept(ANCHOR.get());
             PROPELLERS.forEach(p -> e.accept(p.get()));
         }
     }

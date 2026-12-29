@@ -7,26 +7,27 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 
 public class HelmScreen extends AbstractContainerScreen<HelmMenu> {
-    private Button assemble, align, disassemble;
+    private Button assemble, align, anchor, disassemble;
 
     public HelmScreen(HelmMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
         imageWidth = 176;
-        imageHeight = 166;
+        imageHeight = 178;
     }
 
     @Override
     protected void init() {
         super.init();
-        assemble = button("Assemble", 74, () -> send(HelmMenu.ASSEMBLE));
-        align = button("Align", 104, () -> send(HelmMenu.ALIGN));
-        disassemble = button("Disassemble", 134, () -> send(HelmMenu.DISASSEMBLE));
+        assemble = button("Assemble", 86, () -> send(HelmMenu.ASSEMBLE));
+        align = button("Align", 108, () -> send(HelmMenu.ALIGN));
+        anchor = button("Anchor", 130, () -> send(HelmMenu.ANCHOR));
+        disassemble = button("Disassemble", 152, () -> send(HelmMenu.DISASSEMBLE));
         refresh();
     }
 
     private Button button(String text, int y, Runnable action) {
         return addRenderableWidget(Button.builder(Component.literal(text), b -> action.run())
-                .bounds(leftPos + 8, topPos + y, 160, 24).build());
+                .bounds(leftPos + 8, topPos + y, 160, 20).build());
     }
 
     private void send(int id) {
@@ -37,6 +38,8 @@ public class HelmScreen extends AbstractContainerScreen<HelmMenu> {
         assemble.active = !menu.sailing() && menu.blocks() > 0;
         align.active = menu.sailing();
         disassemble.active = menu.sailing();
+        anchor.active = menu.sailing() && menu.hasAnchor();
+        anchor.setMessage(Component.literal(menu.anchored() ? "Angkat Anchor" : "Turunkan Anchor"));
     }
 
     @Override

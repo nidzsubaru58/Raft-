@@ -55,6 +55,14 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
     // set when there was no room to disassemble: the ship waits instead of dropping blocks
     private boolean parked;
 
+    private static final EntityDataAccessor<Boolean> ANCHORED =
+            SynchedEntityData.defineId(ShipEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Integer> OIL =
+            SynchedEntityData.defineId(ShipEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> COAL =
+            SynchedEntityData.defineId(ShipEntity.class, EntityDataSerializers.INT);
+    private float radius;
+
     // outer blocks only: the ones that can hit something or be seen
     private List<BlockPos> hull;
     private Set<BlockPos> powered;
@@ -98,6 +106,9 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
         builder.define(TARGET_Y, 0F);
         builder.define(SINKING, false);
         builder.define(HEADING, 0F);
+        builder.define(ANCHORED, false);
+        builder.define(OIL, 0);
+        builder.define(COAL, 0);
     }
 
     public void setFloating(float surfaceY, boolean sinking) {
@@ -185,6 +196,53 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
     }
 
     public boolean isParked() { return parked; }
+    public boolean isAnchored() { return entityData.get(ANCHORED); }
+    public int oil() { return entityData.get(OIL); }
+    public int coal() { return entityData.get(COAL); }
+
+    public boolean hasAnchor() {
+        return blocks.values().stream().anyMatch(s -> s.is(RaftSurvival.ANCHOR.get()));
+    }
+
+    public void toggleAnchor() {
+        if (hasAnchor()) entityData.set(ANCHORED, !isAnchored());
+    }
+
+    /** Half the widest horizontal reach, used to sample waves. */
+    public double radius() {
+        if (radius == 0) {
+            radius = 1.5F;
+            for (BlockPos p : blocks.keySet()) radius = Math.max(radius, Math.max(Math.abs(p.getX()), Math.abs(p.getZ())));
+        }
+        return radius;
+    }
+
+    /** True while nothing under the lowest layer holds the ship up. */
+    private boolean airborne() {
+        int bottom = Integer.MAX_VALUE;
+        for (BlockPos p : hull()) bottom = Math.min(bottom, p.getY());
+        double rad = Math.toRadians(getYRot() - baseYaw);
+        double cos = Math.cos(rad), sin = Math.sin(rad);
+        for (BlockPos rel : hull()) {
+            if (rel.getY() != bottom) continue;
+            BlockPos at = BlockPos.containing(getX() + rel.getX() * cos - rel.getZ() * sin, getY() + bottom + 0.5,
+                    getZ() + rel.getX() * sin + rel.getZ() * cos);
+            if (!level().getBlockState(at).isAir()) return false;
+        }
+        return true;
+    }
+
+    /** Storm wind shoves the ship and wobbles its heading unless anchored. */
+    private void drift() {
+        float storm = level().getThunderLevel(1.0F);
+        if (storm < 0.2F) return;
+        double wind = level().getGameTime() * 0.0005;
+        Vec3 next = position().add(Math.cos(wind) * 0.03 * storm, 0, Math.sin(wind) * 0.03 * storm);
+        float yaw = getYRot() + (float) Math.sin(level().getGameTime() * 0.05) * 0.5F * storm;
+        if (!fits(next, yaw)) return;
+        setYRot(yaw);
+        setPos(next.x, next.y, next.z);
+    }
 
     @Override
     public boolean isPickable() { return !isRemoved(); }
@@ -305,6 +363,13 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
     }
 
     private void steer(LivingEntity driver) {
+        // a ship built or carried above the water falls onto it
+        if (!entityData.get(SINKING) && airborne() && fits(position().add(0, -0.1, 0), getYRot())) {
+            floatY = (float) getY() - 0.1F;
+            entityData.set(TARGET_Y, floatY);
+            setPos(getX(), floatY, getZ());
+            return;
+        }
         // overloaded ships go down, repaired ones come back up
         double dy = Mth.clamp(entityData.get(TARGET_Y) - getY(), -0.02, 0.02);
         if (Math.abs(dy) > 0.001 && fits(position().add(0, dy, 0), getYRot())) setPos(getX(), getY() + dy, getZ());
@@ -312,6 +377,11 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
             speed = 0;
             return;
         }
+        if (isAnchored()) {
+            speed = 0;
+            return;
+        }
+        drift();
         double max = entityData.get(FUELED) ? Math.min(0.25 + entityData.get(BOOST), 0.7) : 0.1;
         double target = Mth.clamp(driver.zza, -0.4F, 1.0F) * max;
         speed += Mth.clamp(target - speed, -0.012, 0.012);
@@ -364,6 +434,15 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
         for (BlockPos p : connected(blocks, running)) {
             boost += ((PropellerBlock) blocks.get(p).getBlock()).boost;
         }
+        int oil = 0, coal = 0;
+        for (Map.Entry<BlockPos, BlockState> e : blocks.entrySet()) {
+            if (!e.getValue().is(RaftSurvival.ENGINE.get()) || !blockData.containsKey(e.getKey())) continue;
+            NonNullList<ItemStack> tank = fuel(blockData.get(e.getKey()));
+            oil += tank.get(0).getCount();
+            coal += tank.get(1).getCount();
+        }
+        entityData.set(OIL, oil);
+        entityData.set(COAL, coal);
         entityData.set(FUELED, !running.isEmpty());
         entityData.set(BOOST, (float) boost);
         lastPos = position();
@@ -484,6 +563,7 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
         tag.put("crew", entityData.get(CREW));
         tag.putFloat("floatY", floatY);
         tag.putBoolean("parked", parked);
+        tag.putBoolean("anchored", isAnchored());
         tag.putBoolean("sinking", entityData.get(SINKING));
     }
 
@@ -491,6 +571,7 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
     protected void readAdditionalSaveData(CompoundTag tag) {
         readShip(tag.getCompound("ship"));
         parked = tag.getBoolean("parked");
+        entityData.set(ANCHORED, tag.getBoolean("anchored"));
         entityData.set(CREW, tag.getCompound("crew"));
         setFloating(tag.getFloat("floatY"), tag.getBoolean("sinking"));
     }

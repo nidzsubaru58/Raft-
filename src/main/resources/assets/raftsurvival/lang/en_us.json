@@ -12,5 +12,6 @@
  "block.raftsurvival.propeller_medium": "Propeller Sederhana",
  "block.raftsurvival.propeller_large": "Propeller Besar",
  "block.raftsurvival.propeller_huge": "Propeller Sangat Besar",
- "block.raftsurvival.propeller_huge_plus": "Propeller Sangat Besar+"
+ "block.raftsurvival.propeller_huge_plus": "Propeller Sangat Besar+",
+ "block.raftsurvival.anchor": "Anchor"
 }

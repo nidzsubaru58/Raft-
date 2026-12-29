@@ -23,14 +23,24 @@ public class ShipRenderer extends EntityRenderer<ShipEntity> {
     @Override
     public void render(ShipEntity ship, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffer, int light) {
         pose.pushPose();
-        // swell, lean in turns and bow lift
+        // ride the waves: sample the water at bow, stern, port and starboard
         float time = ship.tickCount + partialTick;
         float roll = Mth.lerp(partialTick, ship.rollO, ship.roll);
         float pitch = Mth.lerp(partialTick, ship.pitchO, ship.pitch);
-        pose.translate(0, Math.sin(time * 0.08) * 0.05, 0);
+        double now = ship.level().getGameTime() + partialTick;
+        float storm = ship.level().getThunderLevel(partialTick);
+        double radius = ship.radius();
+        var forward = net.minecraft.world.phys.Vec3.directionFromRotation(0, yaw).scale(radius);
+        double x = Mth.lerp(partialTick, ship.xo, ship.getX()), z = Mth.lerp(partialTick, ship.zo, ship.getZ());
+        double bow = Waves.height(x + forward.x, z + forward.z, now, storm);
+        double stern = Waves.height(x - forward.x, z - forward.z, now, storm);
+        double left = Waves.height(x + forward.z, z - forward.x, now, storm);
+        double right = Waves.height(x - forward.z, z + forward.x, now, storm);
+        double damp = 1.0 / (1.0 + ship.blocks().size() / 600.0);
+        pose.translate(0, (bow + stern + left + right) / 4 * damp, 0);
         pose.mulPose(Axis.YP.rotationDegrees(-yaw));
-        pose.mulPose(Axis.XP.rotationDegrees((float) Math.sin(time * 0.06) * 0.9F - pitch));
-        pose.mulPose(Axis.ZP.rotationDegrees((float) Math.cos(time * 0.045) * 1.1F + roll));
+        pose.mulPose(Axis.XP.rotationDegrees((float) (-Math.toDegrees(Math.atan2(bow - stern, 2 * radius)) * damp) - pitch));
+        pose.mulPose(Axis.ZP.rotationDegrees((float) (Math.toDegrees(Math.atan2(left - right, 2 * radius)) * damp) + roll));
         pose.mulPose(Axis.YP.rotationDegrees(yaw));
         pose.mulPose(Axis.YP.rotationDegrees(ship.baseYaw() - yaw));
         var dispatcher = net.minecraft.client.Minecraft.getInstance().getBlockRenderer();

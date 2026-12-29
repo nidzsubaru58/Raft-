@@ -86,4 +86,19 @@ public class ShipTests {
             helper.succeed();
         });
     }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void anchorHoldsShip(GameTestHelper helper) {
+        helper.setBlock(WHEEL.offset(-1, 0, -1), RaftSurvival.ANCHOR.get());
+        Player player = assemble(helper);
+        double startX = ship(helper).getX(), startZ = ship(helper).getZ();
+        ship(helper).toggleAnchor();
+        helper.onEachTick(() -> player.zza = 1.0F);
+        helper.runAfterDelay(30, () -> {
+            ShipEntity ship = ship(helper);
+            helper.assertTrue(ship.isAnchored(), "anchor was not set");
+            helper.assertTrue(Math.abs(ship.getX() - startX) + Math.abs(ship.getZ() - startZ) < 0.01, "anchored ship moved");
+            helper.succeed();
+        });
+    }
 }
