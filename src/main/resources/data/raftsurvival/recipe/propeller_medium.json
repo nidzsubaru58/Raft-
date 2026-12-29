@@ -1,0 +1,20 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "pattern": [
+  " M ",
+  "MCM",
+  " M "
+ ],
+ "key": {
+  "M": {
+   "tag": "minecraft:planks"
+  },
+  "C": {
+   "item": "raftsurvival:propeller_small"
+  }
+ },
+ "result": {
+  "id": "raftsurvival:propeller_medium",
+  "count": 1
+ }
+}

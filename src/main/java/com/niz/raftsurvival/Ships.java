@@ -5,6 +5,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -18,7 +19,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /** Turns the raft's blocks into a ShipEntity. */
 public class Ships {
-    private static final int MAX_BLOCKS = 512;
+    private static final int MAX_BLOCKS = 30000;
     static final int WATER_LINE = 63;
     static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
 
@@ -30,11 +31,8 @@ public class Ships {
             return;
         }
         long floaters = blocks.stream().filter(p -> level.getBlockState(p).is(RaftSurvival.FLOATER.get())).count();
-        int needed = (blocks.size() + 7) / 8;
-        if (floaters < needed) {
-            say(player, "Kurang Floater: " + floaters + "/" + needed);
-            return;
-        }
+        boolean sinking = floaters < floatersNeeded(blocks.size());
+        int sunk = level.getBlockState(wheel).getValue(SteeringWheelBlock.SUNK);
 
         ShipEntity ship = new ShipEntity(RaftSurvival.SHIP.get(), level);
         float yaw = player.getDirection().toYRot();
@@ -67,10 +65,17 @@ public class Ships {
         for (BlockPos p : order) {
             level.setBlock(p, p.getY() < WATER_LINE ? Blocks.WATER.defaultBlockState() : Blocks.AIR.defaultBlockState(), FLAGS);
         }
+        ship.setFloating(wheel.getY() + sunk, sinking);
         level.addFreshEntity(ship);
         player.startRiding(ship, true);
         for (LivingEntity e : crew) e.startRiding(ship, true);
-        say(player, "WASD untuk jalan, Shift untuk turun");
+        say(player, sinking ? "Kapal tenggelam! Floater " + floaters + "/" + floatersNeeded(blocks.size())
+                : "WASD untuk jalan, Shift untuk turun");
+    }
+
+    /** Only big ships need floaters: one per 100 blocks from 1000 blocks up. */
+    static int floatersNeeded(int blocks) {
+        return blocks < 1000 ? 0 : (blocks + 99) / 100;
     }
 
     private static void say(Player player, String text) {
@@ -79,7 +84,8 @@ public class Ships {
 
     static boolean isOpen(BlockState state) {
         return state.isAir() || state.getBlock() instanceof LiquidBlock || state.canBeReplaced()
-                || state.is(Blocks.KELP) || state.is(Blocks.KELP_PLANT);
+                || state.is(Blocks.KELP) || state.is(Blocks.KELP_PLANT) || state.is(BlockTags.CORALS)
+                || state.is(BlockTags.WALL_CORALS) || state.is(Blocks.SEA_PICKLE);
     }
 
     static Set<BlockPos> scan(ServerLevel level, BlockPos start) {

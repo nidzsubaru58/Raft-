@@ -28,10 +28,15 @@ public class ClientCamera {
         });
         modBus.addListener((EntityRenderersEvent.RegisterRenderers e) ->
                 e.registerEntityRenderer(RaftSurvival.SHIP.get(), ShipRenderer::new));
-        modBus.addListener((RegisterMenuScreensEvent e) -> e.register(RaftSurvival.HELM.get(), HelmScreen::new));
+        modBus.addListener((RegisterMenuScreensEvent e) -> {
+            e.register(RaftSurvival.HELM.get(), HelmScreen::new);
+            e.register(RaftSurvival.ENGINE_MENU.get(), EngineScreen::new);
+        });
         modBus.addListener((ModelEvent.RegisterAdditional e) -> {
             e.register(ShipRenderer.BASE);
             e.register(ShipRenderer.SPIN);
+            ShipRenderer.HUBS.forEach(e::register);
+            ShipRenderer.BLADES.forEach(e::register);
         });
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> {
             while (FAR.consumeClick()) extra = Math.min(extra + 2, 28);

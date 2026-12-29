@@ -71,9 +71,9 @@ public class HelmScreen extends AbstractContainerScreen<HelmMenu> {
         g.drawString(font, title, (imageWidth - font.width(title)) / 2, 6, 0xF2D58A, false);
         int blocks = menu.blocks();
         String[] lines = {
-                blocks == 0 ? "Blok: terlalu besar / kena daratan" : "Blok: " + blocks + "/512",
-                "Floater: " + menu.floaters() + "/" + (blocks + 7) / 8,
-                "Oil: " + menu.oil(),
+                blocks == 0 ? "Blok: terlalu besar / kena daratan" : "Blok: " + blocks + "/30000",
+                "Floater: " + menu.floaters() + "/" + Ships.floatersNeeded(blocks),
+                "Oil: " + menu.oil() + "  Coal: " + menu.coal() + "  Prop: " + menu.propellers(),
                 menu.sailing() ? "Status: berlayar" : "Status: berlabuh"
         };
         for (int i = 0; i < lines.length; i++) g.drawString(font, lines[i], 12, 20 + i * 13, 0xF0E6D2, false);

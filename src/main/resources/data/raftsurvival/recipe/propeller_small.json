@@ -1,0 +1,20 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "pattern": [
+  " M ",
+  "MCM",
+  " M "
+ ],
+ "key": {
+  "M": {
+   "item": "minecraft:copper_ingot"
+  },
+  "C": {
+   "item": "minecraft:iron_ingot"
+  }
+ },
+ "result": {
+  "id": "raftsurvival:propeller_small",
+  "count": 1
+ }
+}

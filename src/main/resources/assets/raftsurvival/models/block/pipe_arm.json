@@ -1,0 +1,72 @@
+{
+ "textures": {
+  "c": "minecraft:block/copper_block",
+  "particle": "minecraft:block/copper_block"
+ },
+ "elements": [
+  {
+   "from": [
+    4,
+    4,
+    0
+   ],
+   "to": [
+    12,
+    12,
+    4
+   ],
+   "faces": {
+    "up": {
+     "texture": "#c"
+    },
+    "down": {
+     "texture": "#c"
+    },
+    "north": {
+     "texture": "#c"
+    },
+    "south": {
+     "texture": "#c"
+    },
+    "east": {
+     "texture": "#c"
+    },
+    "west": {
+     "texture": "#c"
+    }
+   }
+  },
+  {
+   "from": [
+    3,
+    3,
+    0
+   ],
+   "to": [
+    13,
+    13,
+    2
+   ],
+   "faces": {
+    "up": {
+     "texture": "#c"
+    },
+    "down": {
+     "texture": "#c"
+    },
+    "north": {
+     "texture": "#c"
+    },
+    "south": {
+     "texture": "#c"
+    },
+    "east": {
+     "texture": "#c"
+    },
+    "west": {
+     "texture": "#c"
+    }
+   }
+  }
+ ]
+}

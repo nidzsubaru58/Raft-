@@ -2,6 +2,10 @@ package com.niz.raftsurvival;
 
 import java.util.*;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.NonNullList;
+import net.minecraft.world.ContainerHelper;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.world.entity.HasCustomInventoryScreen;
 import net.minecraft.core.registries.Registries;
@@ -36,6 +40,19 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
     private static final EntityDataAccessor<CompoundTag> CREW =
             SynchedEntityData.defineId(ShipEntity.class, EntityDataSerializers.COMPOUND_TAG);
 
+    private static final EntityDataAccessor<Float> BOOST =
+            SynchedEntityData.defineId(ShipEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Float> TARGET_Y =
+            SynchedEntityData.defineId(ShipEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Boolean> SINKING =
+            SynchedEntityData.defineId(ShipEntity.class, EntityDataSerializers.BOOLEAN);
+
+    // outer blocks only: the ones that can hit something or be seen
+    private List<BlockPos> hull;
+    private Set<BlockPos> powered;
+    private float floatY;
+    public float blades, bladesO;
+
     // client-only animation state
     public float wheel, wheelO, roll, rollO, pitch, pitchO;
     private double lastSpeed;
@@ -68,6 +85,59 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         builder.define(FUELED, false);
         builder.define(CREW, new CompoundTag());
+        builder.define(BOOST, 0F);
+        builder.define(TARGET_Y, 0F);
+        builder.define(SINKING, false);
+    }
+
+    public void setFloating(float surfaceY, boolean sinking) {
+        floatY = surfaceY;
+        entityData.set(SINKING, sinking);
+        entityData.set(TARGET_Y, sinking ? surfaceY - 3 : surfaceY);
+    }
+
+    public List<BlockPos> hull() {
+        if (hull == null) {
+            hull = new ArrayList<>();
+            for (BlockPos p : blocks.keySet()) {
+                for (Direction d : Direction.values()) {
+                    BlockState next = blocks.get(p.relative(d));
+                    if (next == null || !next.canOcclude()) {
+                        hull.add(p);
+                        break;
+                    }
+                }
+            }
+        }
+        return hull;
+    }
+
+    /** Propellers joined to one of the engines, directly by drive pipes. */
+    private static Set<BlockPos> connected(Map<BlockPos, BlockState> blocks, Collection<BlockPos> engines) {
+        Set<BlockPos> seen = new HashSet<>(engines);
+        Set<BlockPos> propellers = new HashSet<>();
+        Deque<BlockPos> queue = new ArrayDeque<>(engines);
+        while (!queue.isEmpty()) {
+            BlockPos p = queue.poll();
+            for (Direction d : Direction.values()) {
+                BlockPos n = p.relative(d);
+                BlockState state = blocks.get(n);
+                if (state == null || !DriveShaftBlock.connects(state, d) || !seen.add(n)) continue;
+                if (state.getBlock() instanceof DriveShaftBlock) queue.add(n);
+                else if (state.getBlock() instanceof PropellerBlock) propellers.add(n);
+            }
+        }
+        return propellers;
+    }
+
+    /** Which propellers should spin (client side). */
+    public boolean spins(BlockPos rel) {
+        if (entityData.get(BOOST) <= 0) return false;
+        if (powered == null) {
+            powered = connected(blocks, blocks.keySet().stream()
+                    .filter(p -> blocks.get(p).is(RaftSurvival.ENGINE.get())).toList());
+        }
+        return powered.contains(rel);
     }
 
     public void setOffset(Entity e, Vec3 offset) {
@@ -184,6 +254,8 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
         rollO = roll;
         pitchO = pitch;
         wheel += (-turn * 80 - wheel) * 0.15F;
+        bladesO = blades;
+        blades += (float) (moving * 140);
         // lean out of turns, lift the bow when speeding up
         float lean = (float) (turn * Math.abs(moving) * 9);
         roll += (lean - roll) * 0.08F;
@@ -196,7 +268,7 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
     private void wake() {
         double rad = Math.toRadians(getYRot() - baseYaw);
         double cos = Math.cos(rad), sin = Math.sin(rad);
-        for (BlockPos rel : blocks.keySet()) {
+        for (BlockPos rel : hull()) {
             if (rel.getY() > -1 || random.nextInt(12) != 0) continue;
             double x = getX() + rel.getX() * cos - rel.getZ() * sin + random.nextDouble() - 0.5;
             double z = getZ() + rel.getX() * sin + rel.getZ() * cos + random.nextDouble() - 0.5;
@@ -205,9 +277,16 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
     }
 
     private void steer(LivingEntity driver) {
-        double max = entityData.get(FUELED) ? 0.25 : 0.1;
+        // overloaded ships go down, repaired ones come back up
+        double dy = Mth.clamp(entityData.get(TARGET_Y) - getY(), -0.02, 0.02);
+        if (Math.abs(dy) > 0.001 && fits(position().add(0, dy, 0), getYRot())) setPos(getX(), getY() + dy, getZ());
+        if (entityData.get(SINKING)) {
+            speed = 0;
+            return;
+        }
+        double max = entityData.get(FUELED) ? Math.min(0.25 + entityData.get(BOOST), 0.7) : 0.1;
         double target = Mth.clamp(driver.zza, -0.4F, 1.0F) * max;
-        speed += Mth.clamp(target - speed, -0.008, 0.008);
+        speed += Mth.clamp(target - speed, -0.012, 0.012);
         float yaw = getYRot() - Math.signum(driver.xxa) * 1.5F;
         Vec3 next = position().add(Vec3.directionFromRotation(0, yaw).scale(speed));
         if (yaw == getYRot() && speed == 0) return;
@@ -222,7 +301,7 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
     private boolean fits(Vec3 origin, float yaw) {
         double rad = Math.toRadians(yaw - baseYaw);
         double cos = Math.cos(rad), sin = Math.sin(rad);
-        for (BlockPos rel : blocks.keySet()) {
+        for (BlockPos rel : hull()) {
             double x = origin.x + rel.getX() * cos - rel.getZ() * sin;
             double z = origin.z + rel.getX() * sin + rel.getZ() * cos;
             BlockPos at = BlockPos.containing(x, origin.y + rel.getY() + 0.5, z);
@@ -231,24 +310,44 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
         return true;
     }
 
-    // one oil unit lasts 40 blocks
+    // every 40 blocks one engine burns one Oil and one coal
     private void useFuel() {
-        BlockPos engine = null;
+        if (tickCount % 10 != 1) {
+            if (lastPos != null) travelled += position().distanceTo(lastPos);
+            lastPos = position();
+            return;
+        }
+        List<BlockPos> running = new ArrayList<>();
         for (Map.Entry<BlockPos, BlockState> e : blocks.entrySet()) {
-            if (e.getValue().is(RaftSurvival.ENGINE.get()) && e.getValue().getValue(EngineBlock.FUEL) > 0) {
-                engine = e.getKey();
-                break;
-            }
+            if (!e.getValue().is(RaftSurvival.ENGINE.get()) || !blockData.containsKey(e.getKey())) continue;
+            NonNullList<ItemStack> fuel = fuel(blockData.get(e.getKey()));
+            if (!fuel.get(0).isEmpty() && !fuel.get(1).isEmpty()) running.add(e.getKey());
         }
-        entityData.set(FUELED, engine != null);
-        if (lastPos != null && engine != null) travelled += position().distanceTo(lastPos);
-        lastPos = position();
-        if (engine != null && travelled >= 40) {
+        if (travelled >= 40 && !running.isEmpty()) {
             travelled = 0;
-            BlockState s = blocks.get(engine);
-            blocks.put(engine, s.setValue(EngineBlock.FUEL, s.getValue(EngineBlock.FUEL) - 1));
+            CompoundTag tag = blockData.get(running.get(0));
+            NonNullList<ItemStack> fuel = fuel(tag);
+            fuel.get(0).shrink(1);
+            fuel.get(1).shrink(1);
+            tag.remove("Items");
+            ContainerHelper.saveAllItems(tag, fuel, level().registryAccess());
         }
+        double boost = 0;
+        for (BlockPos p : connected(blocks, running)) {
+            boost += ((PropellerBlock) blocks.get(p).getBlock()).boost;
+        }
+        entityData.set(FUELED, !running.isEmpty());
+        entityData.set(BOOST, (float) boost);
+        lastPos = position();
     }
+
+    private NonNullList<ItemStack> fuel(CompoundTag tag) {
+        NonNullList<ItemStack> items = NonNullList.withSize(2, ItemStack.EMPTY);
+        ContainerHelper.loadAllItems(tag, items, level().registryAccess());
+        return items;
+    }
+
+    public Map<BlockPos, CompoundTag> blockData() { return blockData; }
 
     /** Snap to the grid and the nearest quarter turn, then put the blocks back. */
     void disassemble() {
@@ -263,6 +362,9 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
         for (BlockPos rel : order) {
             BlockPos to = origin.offset(rel.rotate(rotation));
             BlockState state = blocks.get(rel).rotate(level(), to, rotation);
+            if (state.is(RaftSurvival.WHEEL.get())) {
+                state = state.setValue(SteeringWheelBlock.SUNK, Mth.clamp(Math.round(floatY - origin.getY()), 0, 3));
+            }
             if (!Ships.isOpen(level().getBlockState(to))) {
                 Block.dropResources(state, level(), to);
                 continue;
@@ -341,22 +443,36 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
     protected void addAdditionalSaveData(CompoundTag tag) {
         tag.put("ship", writeShip(true));
         tag.put("crew", entityData.get(CREW));
+        tag.putFloat("floatY", floatY);
+        tag.putBoolean("sinking", entityData.get(SINKING));
     }
 
     @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
         readShip(tag.getCompound("ship"));
         entityData.set(CREW, tag.getCompound("crew"));
+        setFloating(tag.getFloat("floatY"), tag.getBoolean("sinking"));
     }
 
+    // compact format so that very large ships still fit in one packet
     @Override
     public void writeSpawnData(RegistryFriendlyByteBuf buffer) {
-        buffer.writeNbt(writeShip(false));
+        buffer.writeFloat(baseYaw);
+        buffer.writeVarInt(blocks.size());
+        blocks.forEach((pos, state) -> {
+            buffer.writeLong(pos.asLong());
+            buffer.writeVarInt(Block.getId(state));
+        });
     }
 
     @Override
     public void readSpawnData(RegistryFriendlyByteBuf buffer) {
-        CompoundTag tag = buffer.readNbt();
-        if (tag != null) readShip(tag);
+        baseYaw = buffer.readFloat();
+        int size = buffer.readVarInt();
+        blocks.clear();
+        for (int i = 0; i < size; i++) {
+            BlockPos pos = BlockPos.of(buffer.readLong());
+            blocks.put(pos, Block.stateById(buffer.readVarInt()));
+        }
     }
 }

@@ -1,10 +1,16 @@
 {
-  "block.raftsurvival.steering_wheel": "Steering Wheel",
-  "block.raftsurvival.engine": "Engine",
-  "block.raftsurvival.floater": "Floater",
-  "item.raftsurvival.oil": "Oil",
-  "generator.raftsurvival.raft_world": "Raft World",
-  "key.categories.raftsurvival": "Raft Survival",
-  "key.raftsurvival.far": "Jauhkan View",
-  "key.raftsurvival.near": "Dekatkan View"
+ "block.raftsurvival.steering_wheel": "Steering Wheel",
+ "block.raftsurvival.engine": "Engine",
+ "block.raftsurvival.floater": "Floater",
+ "item.raftsurvival.oil": "Oil",
+ "generator.raftsurvival.raft_world": "Raft World",
+ "key.categories.raftsurvival": "Raft Survival",
+ "key.raftsurvival.far": "Jauhkan View",
+ "key.raftsurvival.near": "Dekatkan View",
+ "block.raftsurvival.pipe": "Drive Pipe",
+ "block.raftsurvival.propeller_small": "Propeller Kecil",
+ "block.raftsurvival.propeller_medium": "Propeller Sederhana",
+ "block.raftsurvival.propeller_large": "Propeller Besar",
+ "block.raftsurvival.propeller_huge": "Propeller Sangat Besar",
+ "block.raftsurvival.propeller_huge_plus": "Propeller Sangat Besar+"
 }

@@ -1,0 +1,17 @@
+{
+ "parent": "raftsurvival:block/propeller_huge",
+ "display": {
+  "gui": {
+   "rotation": [
+    0,
+    180,
+    0
+   ],
+   "scale": [
+    0.4,
+    0.4,
+    0.4
+   ]
+  }
+ }
+}

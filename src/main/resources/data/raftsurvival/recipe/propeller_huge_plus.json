@@ -1,0 +1,20 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "pattern": [
+  " M ",
+  "MCM",
+  " M "
+ ],
+ "key": {
+  "M": {
+   "item": "minecraft:diamond"
+  },
+  "C": {
+   "item": "raftsurvival:propeller_huge"
+  }
+ },
+ "result": {
+  "id": "raftsurvival:propeller_huge_plus",
+  "count": 1
+ }
+}

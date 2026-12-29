@@ -1,6 +1,8 @@
 package com.niz.raftsurvival;
 
+import java.util.List;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.inventory.MenuType;
 import net.neoforged.neoforge.common.util.TriState;
@@ -41,6 +43,11 @@ public class RaftSurvival {
             () -> new SteeringWheelBlock(wood().noOcclusion()));
     public static final DeferredBlock<EngineBlock> ENGINE = BLOCKS.register("engine",
             () -> new EngineBlock(BlockBehaviour.Properties.of().strength(3.5F).sound(SoundType.METAL)));
+    public static final DeferredBlock<DriveShaftBlock> PIPE = BLOCKS.register("pipe",
+            () -> new DriveShaftBlock(metal()));
+    public static final List<DeferredBlock<PropellerBlock>> PROPELLERS = List.of(
+            propeller("small", 0.04), propeller("medium", 0.07), propeller("large", 0.10),
+            propeller("huge", 0.14), propeller("huge_plus", 0.18));
     public static final DeferredBlock<net.minecraft.world.level.block.Block> FLOATER = BLOCKS.registerSimpleBlock("floater", wood());
     public static final DeferredItem<Item> OIL = ITEMS.registerSimpleItem("oil");
 
@@ -53,10 +60,28 @@ public class RaftSurvival {
     public static final DeferredHolder<MenuType<?>, MenuType<HelmMenu>> HELM = MENUS.register("helm",
             () -> new MenuType<>(HelmMenu::new, FeatureFlags.DEFAULT_FLAGS));
 
+    public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES =
+            DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, MODID);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<EngineBlockEntity>> ENGINE_ENTITY =
+            BLOCK_ENTITIES.register("engine",
+                    () -> BlockEntityType.Builder.of(EngineBlockEntity::new, ENGINE.get()).build(null));
+    public static final DeferredHolder<MenuType<?>, MenuType<EngineMenu>> ENGINE_MENU = MENUS.register("engine",
+            () -> new MenuType<>(EngineMenu::new, FeatureFlags.DEFAULT_FLAGS));
+
     static {
+        ITEMS.registerSimpleBlockItem("pipe", PIPE);
+        PROPELLERS.forEach(p -> ITEMS.registerSimpleBlockItem(p.getId().getPath(), p));
         ITEMS.registerSimpleBlockItem("steering_wheel", WHEEL);
         ITEMS.registerSimpleBlockItem("engine", ENGINE);
         ITEMS.registerSimpleBlockItem("floater", FLOATER);
+    }
+
+    private static DeferredBlock<PropellerBlock> propeller(String size, double boost) {
+        return BLOCKS.register("propeller_" + size, () -> new PropellerBlock(metal().noOcclusion(), boost));
+    }
+
+    private static BlockBehaviour.Properties metal() {
+        return BlockBehaviour.Properties.of().strength(2.5F).sound(SoundType.COPPER);
     }
 
     private static BlockBehaviour.Properties wood() {
@@ -68,6 +93,7 @@ public class RaftSurvival {
         ITEMS.register(modBus);
         ENTITIES.register(modBus);
         MENUS.register(modBus);
+        BLOCK_ENTITIES.register(modBus);
         // let Shift + right click reach the wheel even while holding an item
         NeoForge.EVENT_BUS.addListener((PlayerInteractEvent.RightClickBlock e) -> {
             if (e.getEntity().isShiftKeyDown() && e.getLevel().getBlockState(e.getPos()).is(WHEEL.get())) {
@@ -86,6 +112,8 @@ public class RaftSurvival {
             e.accept(ENGINE.get());
             e.accept(FLOATER.get());
             e.accept(OIL.get());
+            e.accept(PIPE.get());
+            PROPELLERS.forEach(p -> e.accept(p.get()));
         }
     }
 
