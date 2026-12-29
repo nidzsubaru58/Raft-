@@ -18,6 +18,11 @@ public class ShipRenderer extends EntityRenderer<ShipEntity> {
     @Override
     public void render(ShipEntity ship, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffer, int light) {
         pose.pushPose();
+        // gentle swell
+        float time = ship.tickCount + partialTick;
+        pose.translate(0, Math.sin(time * 0.07) * 0.035, 0);
+        pose.mulPose(Axis.XP.rotationDegrees((float) Math.sin(time * 0.05) * 0.6F));
+        pose.mulPose(Axis.ZP.rotationDegrees((float) Math.cos(time * 0.04) * 0.8F));
         pose.mulPose(Axis.YP.rotationDegrees(ship.baseYaw() - yaw));
         var dispatcher = net.minecraft.client.Minecraft.getInstance().getBlockRenderer();
         ship.blocks().forEach((rel, state) -> {

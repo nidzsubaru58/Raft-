@@ -1,6 +1,10 @@
 package com.niz.raftsurvival;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.flag.FeatureFlags;
+import net.minecraft.world.inventory.MenuType;
+import net.neoforged.neoforge.common.util.TriState;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
@@ -45,6 +49,10 @@ public class RaftSurvival {
             () -> EntityType.Builder.<ShipEntity>of(ShipEntity::new, MobCategory.MISC)
                     .sized(1.0F, 1.0F).clientTrackingRange(10).updateInterval(1).build("ship"));
 
+    public static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, MODID);
+    public static final DeferredHolder<MenuType<?>, MenuType<HelmMenu>> HELM = MENUS.register("helm",
+            () -> new MenuType<>(HelmMenu::new, FeatureFlags.DEFAULT_FLAGS));
+
     static {
         ITEMS.registerSimpleBlockItem("steering_wheel", WHEEL);
         ITEMS.registerSimpleBlockItem("engine", ENGINE);
@@ -59,6 +67,14 @@ public class RaftSurvival {
         BLOCKS.register(modBus);
         ITEMS.register(modBus);
         ENTITIES.register(modBus);
+        MENUS.register(modBus);
+        // let Shift + right click reach the wheel even while holding an item
+        NeoForge.EVENT_BUS.addListener((PlayerInteractEvent.RightClickBlock e) -> {
+            if (e.getEntity().isShiftKeyDown() && e.getLevel().getBlockState(e.getPos()).is(WHEEL.get())) {
+                e.setUseBlock(TriState.TRUE);
+                e.setUseItem(TriState.FALSE);
+            }
+        });
         modBus.addListener(RaftSurvival::creativeTab);
         NeoForge.EVENT_BUS.addListener(RaftSurvival::firstJoin);
         if (FMLEnvironment.dist == Dist.CLIENT) ClientCamera.init(modBus);

@@ -2,6 +2,8 @@ package com.niz.raftsurvival;
 
 import java.util.*;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.world.entity.HasCustomInventoryScreen;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -26,7 +28,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.entity.IEntityWithComplexSpawn;
 
 /** The raft while sailing. Moves like a boat: the driver's client steers it. */
-public class ShipEntity extends Entity implements IEntityWithComplexSpawn {
+public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCustomInventoryScreen {
     private static final EntityDataAccessor<Boolean> FUELED =
             SynchedEntityData.defineId(ShipEntity.class, EntityDataSerializers.BOOLEAN);
 
@@ -83,6 +85,18 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn {
     }
 
     @Override
+    public void openCustomInventoryScreen(Player player) {
+        HelmMenu.open(player, null, this);
+    }
+
+    /** Snap heading and position to the block grid. Runs on the driver's client. */
+    public void align() {
+        speed = 0;
+        setYRot(Math.round(getYRot() / 90.0F) * 90.0F);
+        setPos(Math.floor(getX()) + 0.5, getY(), Math.floor(getZ()) + 0.5);
+    }
+
+    @Override
     public void tick() {
         super.tick();
         if (isControlledByLocalInstance()) {
@@ -91,6 +105,8 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn {
         } else if (lerpSteps > 0) {
             lerpPositionAndRotationStep(lerpSteps--, lerpX, lerpY, lerpZ, lerpYaw, 0);
         }
+
+        if (level().isClientSide && position().distanceToSqr(xo, yo, zo) > 0.001) wake();
 
         LivingEntity driver = getControllingPassenger();
         if (driver != null && isControlledByLocalInstance()) steer(driver);
@@ -102,6 +118,17 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn {
             } else if (tickCount > 5) {
                 disassemble();
             }
+        }
+    }
+
+    private void wake() {
+        double rad = Math.toRadians(getYRot() - baseYaw);
+        double cos = Math.cos(rad), sin = Math.sin(rad);
+        for (BlockPos rel : blocks.keySet()) {
+            if (rel.getY() > -1 || random.nextInt(12) != 0) continue;
+            double x = getX() + rel.getX() * cos - rel.getZ() * sin + random.nextDouble() - 0.5;
+            double z = getZ() + rel.getX() * sin + rel.getZ() * cos + random.nextDouble() - 0.5;
+            level().addParticle(ParticleTypes.SPLASH, x, getY(), z, 0, 0.05, 0);
         }
     }
 
@@ -152,7 +179,9 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn {
     }
 
     /** Snap to the grid and the nearest quarter turn, then put the blocks back. */
-    private void disassemble() {
+    void disassemble() {
+        if (isRemoved()) return;
+        if (lastRider != null) lastRider.stopRiding();
         int turns = Math.floorMod(Math.round((getYRot() - baseYaw) / 90.0F), 4);
         Rotation rotation = Rotation.values()[turns];
         BlockPos origin = BlockPos.containing(getX(), getY() + 0.5, getZ());

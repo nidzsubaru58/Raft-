@@ -1,7 +1,20 @@
 {
-  "variants": {
-    "": {
-      "model": "raftsurvival:block/steering_wheel"
-    }
+ "variants": {
+  "facing=south": {
+   "model": "raftsurvival:block/steering_wheel",
+   "y": 0
+  },
+  "facing=west": {
+   "model": "raftsurvival:block/steering_wheel",
+   "y": 90
+  },
+  "facing=north": {
+   "model": "raftsurvival:block/steering_wheel",
+   "y": 180
+  },
+  "facing=east": {
+   "model": "raftsurvival:block/steering_wheel",
+   "y": 270
   }
+ }
 }

@@ -67,7 +67,7 @@ public class Ships {
                 || state.is(Blocks.KELP) || state.is(Blocks.KELP_PLANT);
     }
 
-    private static Set<BlockPos> scan(ServerLevel level, BlockPos start) {
+    static Set<BlockPos> scan(ServerLevel level, BlockPos start) {
         Set<BlockPos> found = new HashSet<>();
         Deque<BlockPos> queue = new ArrayDeque<>();
         found.add(start);
