@@ -9,13 +9,13 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -32,13 +32,20 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
     private static final EntityDataAccessor<Boolean> FUELED =
             SynchedEntityData.defineId(ShipEntity.class, EntityDataSerializers.BOOLEAN);
 
+    // where everyone stands on deck, plus who is at the wheel
+    private static final EntityDataAccessor<CompoundTag> CREW =
+            SynchedEntityData.defineId(ShipEntity.class, EntityDataSerializers.COMPOUND_TAG);
+
+    // client-only animation state
+    public float wheel, wheelO, roll, rollO, pitch, pitchO;
+    private double lastSpeed;
+
     private final Map<BlockPos, BlockState> blocks = new LinkedHashMap<>();
     private final Map<BlockPos, CompoundTag> blockData = new HashMap<>();
     private float baseYaw;
     private double speed;
     private double travelled;
     private Vec3 lastPos;
-    private Entity lastRider;
     private int lerpSteps;
     private double lerpX, lerpY, lerpZ, lerpYaw;
 
@@ -60,19 +67,68 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         builder.define(FUELED, false);
+        builder.define(CREW, new CompoundTag());
+    }
+
+    public void setOffset(Entity e, Vec3 offset) {
+        CompoundTag crew = entityData.get(CREW).copy();
+        CompoundTag at = new CompoundTag();
+        at.putDouble("x", offset.x);
+        at.putDouble("y", offset.y);
+        at.putDouble("z", offset.z);
+        crew.put(e.getStringUUID(), at);
+        entityData.set(CREW, crew);
+    }
+
+    public void setDriver(Entity e, Vec3 offset) {
+        setOffset(e, offset);
+        CompoundTag crew = entityData.get(CREW).copy();
+        crew.putString("driver", e.getStringUUID());
+        entityData.set(CREW, crew);
+    }
+
+    private boolean isDriver(Entity e) {
+        return e.getStringUUID().equals(entityData.get(CREW).getString("driver"));
+    }
+
+    private static Vec3 offset(CompoundTag at) {
+        return new Vec3(at.getDouble("x"), at.getDouble("y"), at.getDouble("z"));
     }
 
     @Override
     public LivingEntity getControllingPassenger() {
-        return getFirstPassenger() instanceof Player player ? player : null;
+        for (Entity e : getPassengers()) {
+            if (e instanceof Player player && isDriver(player)) return player;
+        }
+        return null;
+    }
+
+    @Override
+    protected boolean canAddPassenger(Entity passenger) {
+        return getPassengers().size() < 32;
+    }
+
+    @Override
+    protected void removePassenger(Entity passenger) {
+        super.removePassenger(passenger);
+        // someone who steps off early is no longer part of the crew
+        if (!level().isClientSide && !isRemoved() && !isDriver(passenger)) {
+            CompoundTag crew = entityData.get(CREW).copy();
+            crew.remove(passenger.getStringUUID());
+            entityData.set(CREW, crew);
+        }
     }
 
     @Override
     public boolean shouldRiderSit() { return false; }
 
     @Override
-    protected Vec3 getPassengerAttachmentPoint(Entity passenger, EntityDimensions dimensions, float scale) {
-        return Vec3.directionFromRotation(0, getYRot()).scale(-0.9);
+    protected void positionRider(Entity passenger, Entity.MoveFunction move) {
+        Vec3 local = offset(entityData.get(CREW).getCompound(passenger.getStringUUID()));
+        double rad = Math.toRadians(getYRot() - baseYaw);
+        double cos = Math.cos(rad), sin = Math.sin(rad);
+        move.accept(passenger, getX() + local.x * cos - local.z * sin, getY() + local.y,
+                getZ() + local.x * sin + local.z * cos);
     }
 
     @Override
@@ -106,19 +162,35 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
             lerpPositionAndRotationStep(lerpSteps--, lerpX, lerpY, lerpZ, lerpYaw, 0);
         }
 
-        if (level().isClientSide && position().distanceToSqr(xo, yo, zo) > 0.001) wake();
-
         LivingEntity driver = getControllingPassenger();
         if (driver != null && isControlledByLocalInstance()) steer(driver);
+        if (level().isClientSide) animate();
 
         if (!level().isClientSide) {
             if (driver != null) {
-                lastRider = driver;
                 useFuel();
             } else if (tickCount > 5) {
                 disassemble();
             }
         }
+    }
+
+    private void animate() {
+        double dx = getX() - xo, dz = getZ() - zo;
+        Vec3 forward = Vec3.directionFromRotation(0, getYRot());
+        double moving = dx * forward.x + dz * forward.z;
+        float turn = Mth.wrapDegrees(getYRot() - yRotO);
+        wheelO = wheel;
+        rollO = roll;
+        pitchO = pitch;
+        wheel += (-turn * 80 - wheel) * 0.15F;
+        // lean out of turns, lift the bow when speeding up
+        float lean = (float) (turn * Math.abs(moving) * 9);
+        roll += (lean - roll) * 0.08F;
+        float lift = Mth.clamp((float) ((moving - lastSpeed) * 300), -2.5F, 2.5F);
+        pitch += (lift - pitch) * 0.08F;
+        lastSpeed = moving;
+        if (dx * dx + dz * dz > 0.001) wake();
     }
 
     private void wake() {
@@ -181,7 +253,6 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
     /** Snap to the grid and the nearest quarter turn, then put the blocks back. */
     void disassemble() {
         if (isRemoved()) return;
-        if (lastRider != null) lastRider.stopRiding();
         int turns = Math.floorMod(Math.round((getYRot() - baseYaw) / 90.0F), 4);
         Rotation rotation = Rotation.values()[turns];
         BlockPos origin = BlockPos.containing(getX(), getY() + 0.5, getZ());
@@ -205,9 +276,19 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
                 level().sendBlockUpdated(to, state, state, Block.UPDATE_CLIENTS);
             }
         }
-        if (lastRider != null && lastRider.isAlive()) {
-            Vec3 back = Vec3.directionFromRotation(0, Math.round(getYRot() / 90.0F) * 90.0F).scale(-1);
-            lastRider.teleportTo(origin.getX() + 0.5 + back.x, origin.getY(), origin.getZ() + 0.5 + back.z);
+        // put everyone back on the same spot of the deck
+        CompoundTag crew = entityData.get(CREW).copy();
+        for (String key : crew.getAllKeys()) {
+            if (key.equals("driver")) continue;
+            Entity e = ((ServerLevel) level()).getEntity(UUID.fromString(key));
+            if (e == null || !e.isAlive()) continue;
+            Vec3 local = offset(crew.getCompound(key));
+            double rad = Math.toRadians(turns * 90);
+            double cos = Math.round(Math.cos(rad)), sin = Math.round(Math.sin(rad));
+            e.stopRiding();
+            e.teleportTo(origin.getX() + 0.5 + local.x * cos - local.z * sin, origin.getY() + local.y + 0.05,
+                    origin.getZ() + 0.5 + local.x * sin + local.z * cos);
+            e.resetFallDistance();
         }
         discard();
     }
@@ -259,11 +340,13 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
     @Override
     protected void addAdditionalSaveData(CompoundTag tag) {
         tag.put("ship", writeShip(true));
+        tag.put("crew", entityData.get(CREW));
     }
 
     @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
         readShip(tag.getCompound("ship"));
+        entityData.set(CREW, tag.getCompound("crew"));
     }
 
     @Override

@@ -6,7 +6,10 @@ import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
@@ -50,11 +53,23 @@ public class Ships {
             }
         }
         ship.load(states, data, yaw);
+
+        // remember who is standing on deck, before the blocks disappear
+        AABB box = new AABB(wheel);
+        for (BlockPos p : blocks) box = box.minmax(new AABB(p));
+        List<LivingEntity> crew = level.getEntitiesOfClass(LivingEntity.class, box.expandTowards(0, 3, 0), e -> {
+            BlockPos feet = e.blockPosition();
+            return e != player && !e.isSpectator() && !e.isPassenger()
+                    && (blocks.contains(feet) || blocks.contains(feet.below()) || blocks.contains(feet.below(2)));
+        });
+        ship.setDriver(player, Vec3.directionFromRotation(0, yaw).scale(-0.9));
+        for (LivingEntity e : crew) ship.setOffset(e, e.position().subtract(ship.position()));
         for (BlockPos p : order) {
             level.setBlock(p, p.getY() < WATER_LINE ? Blocks.WATER.defaultBlockState() : Blocks.AIR.defaultBlockState(), FLAGS);
         }
         level.addFreshEntity(ship);
         player.startRiding(ship, true);
+        for (LivingEntity e : crew) e.startRiding(ship, true);
         say(player, "WASD untuk jalan, Shift untuk turun");
     }
 
