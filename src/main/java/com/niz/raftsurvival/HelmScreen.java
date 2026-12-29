@@ -19,10 +19,7 @@ public class HelmScreen extends AbstractContainerScreen<HelmMenu> {
     protected void init() {
         super.init();
         assemble = button("Assemble", 74, () -> send(HelmMenu.ASSEMBLE));
-        align = button("Align", 104, () -> {
-            if (minecraft.player.getVehicle() instanceof ShipEntity ship) ship.align();
-            onClose();
-        });
+        align = button("Align", 104, () -> send(HelmMenu.ALIGN));
         disassemble = button("Disassemble", 134, () -> send(HelmMenu.DISASSEMBLE));
         refresh();
     }

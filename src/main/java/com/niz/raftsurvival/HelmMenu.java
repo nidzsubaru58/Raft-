@@ -19,7 +19,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 
 public class HelmMenu extends AbstractContainerMenu {
-    public static final int ASSEMBLE = 0, DISASSEMBLE = 1;
+    public static final int ASSEMBLE = 0, DISASSEMBLE = 1, ALIGN = 2;
     private final BlockPos wheel;
     private final ShipEntity ship;
     // blocks, floaters, oil, sailing, coal, propellers
@@ -92,6 +92,11 @@ public class HelmMenu extends AbstractContainerMenu {
         if (button == DISASSEMBLE && ship != null) {
             player.closeContainer();
             ship.disassemble();
+            return true;
+        }
+        if (button == ALIGN && ship != null) {
+            player.closeContainer();
+            ship.align();
             return true;
         }
         return false;

@@ -2,6 +2,9 @@ package com.niz.raftsurvival;
 
 import java.util.*;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.core.Direction;
 import net.minecraft.core.NonNullList;
 import net.minecraft.world.ContainerHelper;
@@ -47,6 +50,11 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
     private static final EntityDataAccessor<Boolean> SINKING =
             SynchedEntityData.defineId(ShipEntity.class, EntityDataSerializers.BOOLEAN);
 
+    private static final EntityDataAccessor<Float> HEADING =
+            SynchedEntityData.defineId(ShipEntity.class, EntityDataSerializers.FLOAT);
+    // set when there was no room to disassemble: the ship waits instead of dropping blocks
+    private boolean parked;
+
     // outer blocks only: the ones that can hit something or be seen
     private List<BlockPos> hull;
     private Set<BlockPos> powered;
@@ -64,7 +72,7 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
     private double travelled;
     private Vec3 lastPos;
     private int lerpSteps;
-    private double lerpX, lerpY, lerpZ, lerpYaw;
+    private double lerpX, lerpY, lerpZ;
 
     public ShipEntity(EntityType<?> type, Level level) {
         super(type, level);
@@ -76,6 +84,7 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
         blocks.putAll(states);
         blockData.putAll(data);
         baseYaw = yaw;
+        entityData.set(HEADING, yaw);
     }
 
     public Map<BlockPos, BlockState> blocks() { return blocks; }
@@ -88,6 +97,7 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
         builder.define(BOOST, 0F);
         builder.define(TARGET_Y, 0F);
         builder.define(SINKING, false);
+        builder.define(HEADING, 0F);
     }
 
     public void setFloating(float surfaceY, boolean sinking) {
@@ -153,6 +163,8 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
     public void setDriver(Entity e, Vec3 offset) {
         setOffset(e, offset);
         CompoundTag crew = entityData.get(CREW).copy();
+        String previous = crew.getString("driver");
+        if (!previous.equals(e.getStringUUID())) crew.remove(previous);
         crew.putString("driver", e.getStringUUID());
         entityData.set(CREW, crew);
     }
@@ -165,12 +177,27 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
         return new Vec3(at.getDouble("x"), at.getDouble("y"), at.getDouble("z"));
     }
 
-    @Override
-    public LivingEntity getControllingPassenger() {
+    private Player driver() {
         for (Entity e : getPassengers()) {
             if (e instanceof Player player && isDriver(player)) return player;
         }
         return null;
+    }
+
+    public boolean isParked() { return parked; }
+
+    @Override
+    public boolean isPickable() { return !isRemoved(); }
+
+    @Override
+    public InteractionResult interact(Player player, InteractionHand hand) {
+        if (player.isPassenger() || driver() != null) return InteractionResult.PASS;
+        if (!level().isClientSide) {
+            parked = false;
+            setDriver(player, Vec3.directionFromRotation(0, baseYaw).scale(-0.9));
+            player.startRiding(this, true);
+        }
+        return InteractionResult.sidedSuccess(level().isClientSide);
     }
 
     @Override
@@ -206,8 +233,7 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
         lerpX = x;
         lerpY = y;
         lerpZ = z;
-        lerpYaw = yRot;
-        lerpSteps = 5;
+        lerpSteps = 3;
     }
 
     @Override
@@ -215,33 +241,35 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
         HelmMenu.open(player, null, this);
     }
 
-    /** Snap heading and position to the block grid. Runs on the driver's client. */
+    /** Snap heading and position to the block grid. */
     public void align() {
         speed = 0;
-        setYRot(Math.round(getYRot() / 90.0F) * 90.0F);
-        setPos(Math.floor(getX()) + 0.5, getY(), Math.floor(getZ()) + 0.5);
+        float yaw = Math.round(getYRot() / 90.0F) * 90.0F;
+        double x = Math.floor(getX()) + 0.5, z = Math.floor(getZ()) + 0.5;
+        if (!fits(new Vec3(x, getY(), z), yaw)) return;
+        setYRot(yaw);
+        setPos(x, getY(), z);
+        entityData.set(HEADING, yaw);
     }
 
     @Override
     public void tick() {
         super.tick();
-        if (isControlledByLocalInstance()) {
-            lerpSteps = 0;
-            syncPacketPositionCodec(getX(), getY(), getZ());
-        } else if (lerpSteps > 0) {
-            lerpPositionAndRotationStep(lerpSteps--, lerpX, lerpY, lerpZ, lerpYaw, 0);
+        if (level().isClientSide) {
+            float heading = entityData.get(HEADING);
+            if (lerpSteps > 0) lerpPositionAndRotationStep(lerpSteps--, lerpX, lerpY, lerpZ, heading, 0);
+            else setYRot(heading);
+            animate();
+            return;
         }
-
-        LivingEntity driver = getControllingPassenger();
-        if (driver != null && isControlledByLocalInstance()) steer(driver);
-        if (level().isClientSide) animate();
-
-        if (!level().isClientSide) {
-            if (driver != null) {
-                useFuel();
-            } else if (tickCount > 5) {
-                disassemble();
-            }
+        Player driver = driver();
+        if (driver != null) {
+            parked = false;
+            steer(driver);
+            entityData.set(HEADING, getYRot());
+            useFuel();
+        } else if (!parked && tickCount > 5) {
+            disassemble();
         }
     }
 
@@ -356,6 +384,16 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
         Rotation rotation = Rotation.values()[turns];
         BlockPos origin = BlockPos.containing(getX(), getY() + 0.5, getZ());
         origin = findSpace(origin, rotation);
+        if (origin == null) {
+            parked = true;
+            speed = 0;
+            CompoundTag last = entityData.get(CREW);
+            if (last.contains("driver")
+                    && ((ServerLevel) level()).getEntity(UUID.fromString(last.getString("driver"))) instanceof Player p) {
+                p.displayClientMessage(Component.literal("Tiada ruang. Klik kanan tempat setir untuk naik semula"), true);
+            }
+            return;
+        }
 
         List<BlockPos> order = new ArrayList<>(blocks.keySet());
         order.sort(Comparator.comparingInt((BlockPos p) -> p.getY()));
@@ -364,10 +402,6 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
             BlockState state = blocks.get(rel).rotate(level(), to, rotation);
             if (state.is(RaftSurvival.WHEEL.get())) {
                 state = state.setValue(SteeringWheelBlock.SUNK, Mth.clamp(Math.round(floatY - origin.getY()), 0, 3));
-            }
-            if (!Ships.isOpen(level().getBlockState(to))) {
-                Block.dropResources(state, level(), to);
-                continue;
             }
             level().setBlock(to, state, Ships.FLAGS);
             CompoundTag tag = blockData.get(rel);
@@ -395,21 +429,26 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
         discard();
     }
 
+    /** A spot where every block fits, or null. */
     private BlockPos findSpace(BlockPos start, Rotation rotation) {
-        for (int up = 0; up <= 1; up++) {
-            for (int r = 0; r <= 2; r++) {
+        for (int up = 0; up <= 2; up++) {
+            for (int r = 0; r <= 3; r++) {
                 for (int x = -r; x <= r; x++) {
                     for (int z = -r; z <= r; z++) {
+                        if (Math.max(Math.abs(x), Math.abs(z)) != r) continue;
                         BlockPos origin = start.offset(x, up, z);
-                        if (blocks.keySet().stream().allMatch(rel ->
-                                Ships.isOpen(level().getBlockState(origin.offset(rel.rotate(rotation)))))) {
+                        if (blocks.keySet().stream().allMatch(rel -> isFree(origin.offset(rel.rotate(rotation))))) {
                             return origin;
                         }
                     }
                 }
             }
         }
-        return start;
+        return null;
+    }
+
+    private boolean isFree(BlockPos pos) {
+        return !level().isOutsideBuildHeight(pos) && Ships.isOpen(level().getBlockState(pos));
     }
 
     private CompoundTag writeShip(boolean withData) {
@@ -444,12 +483,14 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
         tag.put("ship", writeShip(true));
         tag.put("crew", entityData.get(CREW));
         tag.putFloat("floatY", floatY);
+        tag.putBoolean("parked", parked);
         tag.putBoolean("sinking", entityData.get(SINKING));
     }
 
     @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
         readShip(tag.getCompound("ship"));
+        parked = tag.getBoolean("parked");
         entityData.set(CREW, tag.getCompound("crew"));
         setFloating(tag.getFloat("floatY"), tag.getBoolean("sinking"));
     }

@@ -1,0 +1,89 @@
+package com.niz.raftsurvival;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.phys.AABB;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+@GameTestHolder(RaftSurvival.MODID)
+@PrefixGameTestTemplate(false)
+public class ShipTests {
+    private static final BlockPos WHEEL = new BlockPos(8, 5, 8);
+
+    private static Player assemble(GameTestHelper helper) {
+        for (int x = -1; x <= 1; x++) {
+            for (int z = -1; z <= 1; z++) helper.setBlock(WHEEL.offset(x, -1, z), Blocks.OAK_PLANKS);
+        }
+        helper.setBlock(WHEEL, RaftSurvival.WHEEL.get());
+        helper.setBlock(WHEEL.offset(1, 0, 1), Blocks.CHEST);
+        ((ChestBlockEntity) helper.getBlockEntity(WHEEL.offset(1, 0, 1))).setItem(0, new ItemStack(Items.DIAMOND, 5));
+        Player player = helper.makeMockPlayer(GameType.CREATIVE);
+        Ships.useWheel(helper.getLevel(), helper.absolutePos(WHEEL), player);
+        return player;
+    }
+
+    private static ShipEntity ship(GameTestHelper helper) {
+        var found = helper.getLevel().getEntitiesOfClass(ShipEntity.class,
+                new AABB(helper.absolutePos(WHEEL)).inflate(7));
+        helper.assertTrue(found.size() == 1, "expected one ship, found " + found.size());
+        return found.get(0);
+    }
+
+    private static void assertChestKept(GameTestHelper helper) {
+        for (BlockPos p : BlockPos.betweenClosed(WHEEL.offset(-5, -2, -5), WHEEL.offset(5, 3, 5))) {
+            if (helper.getLevel().getBlockEntity(helper.absolutePos(p)) instanceof ChestBlockEntity chest
+                    && chest.getItem(0).is(Items.DIAMOND) && chest.getItem(0).getCount() == 5) return;
+        }
+        helper.fail("chest contents were lost");
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void disassembleKeepsChest(GameTestHelper helper) {
+        Player player = assemble(helper);
+        helper.runAfterDelay(10, player::stopRiding);
+        helper.runAfterDelay(20, () -> {
+            assertChestKept(helper);
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void blockedShipWaits(GameTestHelper helper) {
+        Player player = assemble(helper);
+        BlockPos from = WHEEL.offset(-5, -1, -5), to = WHEEL.offset(5, 3, 5);
+        helper.runAfterDelay(10, () -> {
+            BlockPos.betweenClosed(from, to).forEach(p -> helper.setBlock(p, Blocks.STONE));
+            player.stopRiding();
+        });
+        helper.runAfterDelay(20, () -> {
+            helper.assertTrue(ship(helper).isParked(), "ship should be parked");
+            helper.assertEntityNotPresent(EntityType.ITEM);
+            BlockPos.betweenClosed(from, to).forEach(p -> helper.setBlock(p, Blocks.AIR));
+            ship(helper).disassemble();
+            assertChestKept(helper);
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void serverMovesShip(GameTestHelper helper) {
+        Player player = assemble(helper);
+        double startZ = ship(helper).getZ(), startX = ship(helper).getX();
+        helper.onEachTick(() -> player.zza = 1.0F);
+        helper.runAfterDelay(40, () -> {
+            ShipEntity ship = ship(helper);
+            double moved = Math.abs(ship.getX() - startX) + Math.abs(ship.getZ() - startZ);
+            helper.assertTrue(moved > 1.0, "ship did not move: " + moved);
+            helper.succeed();
+        });
+    }
+}
