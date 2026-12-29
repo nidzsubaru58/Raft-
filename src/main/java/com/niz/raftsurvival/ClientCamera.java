@@ -3,6 +3,7 @@ package com.niz.raftsurvival;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.CalculateDetachedCameraDistanceEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
@@ -23,6 +24,8 @@ public class ClientCamera {
             e.register(FAR);
             e.register(NEAR);
         });
+        modBus.addListener((EntityRenderersEvent.RegisterRenderers e) ->
+                e.registerEntityRenderer(RaftSurvival.SHIP.get(), ShipRenderer::new));
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> {
             while (FAR.consumeClick()) extra = Math.min(extra + 2, 28);
             while (NEAR.consumeClick()) extra = Math.max(extra - 2, 0);

@@ -1,6 +1,10 @@
 package com.niz.raftsurvival;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
+import net.neoforged.neoforge.registries.DeferredHolder;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -19,8 +23,6 @@ import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
-import net.neoforged.neoforge.event.server.ServerStoppedEvent;
-import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -38,6 +40,11 @@ public class RaftSurvival {
     public static final DeferredBlock<net.minecraft.world.level.block.Block> FLOATER = BLOCKS.registerSimpleBlock("floater", wood());
     public static final DeferredItem<Item> OIL = ITEMS.registerSimpleItem("oil");
 
+    public static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(Registries.ENTITY_TYPE, MODID);
+    public static final DeferredHolder<EntityType<?>, EntityType<ShipEntity>> SHIP = ENTITIES.register("ship",
+            () -> EntityType.Builder.<ShipEntity>of(ShipEntity::new, MobCategory.MISC)
+                    .sized(1.0F, 1.0F).clientTrackingRange(10).updateInterval(1).build("ship"));
+
     static {
         ITEMS.registerSimpleBlockItem("steering_wheel", WHEEL);
         ITEMS.registerSimpleBlockItem("engine", ENGINE);
@@ -51,11 +58,8 @@ public class RaftSurvival {
     public RaftSurvival(IEventBus modBus) {
         BLOCKS.register(modBus);
         ITEMS.register(modBus);
+        ENTITIES.register(modBus);
         modBus.addListener(RaftSurvival::creativeTab);
-        NeoForge.EVENT_BUS.addListener((LevelTickEvent.Post e) -> {
-            if (e.getLevel() instanceof ServerLevel level) Ships.tick(level);
-        });
-        NeoForge.EVENT_BUS.addListener((ServerStoppedEvent e) -> Ships.clear());
         NeoForge.EVENT_BUS.addListener(RaftSurvival::firstJoin);
         if (FMLEnvironment.dist == Dist.CLIENT) ClientCamera.init(modBus);
     }
