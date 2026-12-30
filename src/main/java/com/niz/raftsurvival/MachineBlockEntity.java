@@ -73,7 +73,12 @@ public class MachineBlockEntity extends BaseContainerBlockEntity {
 
     /** Water within two blocks sideways and up to two below, so a net on deck reaches the sea. */
     private boolean nearWater() {
-        for (BlockPos p : BlockPos.betweenClosed(worldPosition.offset(-2, -2, -2), worldPosition.offset(2, 0, 2))) {
+        BlockPos from = worldPosition, to = worldPosition;
+        if (getBlockState().getBlock() instanceof FishingNetBlock) { // search around all four parts
+            from = FishingNetBlock.origin(worldPosition, getBlockState());
+            to = from.offset(1, 0, 1);
+        }
+        for (BlockPos p : BlockPos.betweenClosed(from.offset(-2, -2, -2), to.offset(2, 0, 2))) {
             if (level.getFluidState(p).is(FluidTags.WATER)) return true;
         }
         return false;

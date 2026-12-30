@@ -1,70 +1,485 @@
 {
  "textures": {
-  "c": "minecraft:block/copper_block",
+  "cu": "minecraft:block/copper_block",
+  "cu2": "minecraft:block/cut_copper",
+  "iron": "minecraft:block/polished_deepslate",
   "particle": "minecraft:block/copper_block"
  },
+ "render_type": "minecraft:cutout",
  "elements": [
   {
    "from": [
-    4,
-    4,
+    5,
+    5,
     0
    ],
    "to": [
-    12,
-    12,
-    4
+    11,
+    11,
+    4.5
    ],
    "faces": {
-    "up": {
-     "texture": "#c"
-    },
-    "down": {
-     "texture": "#c"
-    },
     "north": {
-     "texture": "#c"
+     "uv": [
+      0,
+      0,
+      6,
+      6
+     ],
+     "texture": "#cu"
     },
     "south": {
-     "texture": "#c"
+     "uv": [
+      0,
+      0,
+      6,
+      6
+     ],
+     "texture": "#cu"
     },
     "east": {
-     "texture": "#c"
+     "uv": [
+      0,
+      0,
+      4.5,
+      6
+     ],
+     "texture": "#cu"
     },
     "west": {
-     "texture": "#c"
+     "uv": [
+      0,
+      0,
+      4.5,
+      6
+     ],
+     "texture": "#cu"
+    },
+    "up": {
+     "uv": [
+      0,
+      0,
+      6,
+      4.5
+     ],
+     "texture": "#cu"
+    },
+    "down": {
+     "uv": [
+      0,
+      0,
+      6,
+      4.5
+     ],
+     "texture": "#cu"
     }
    }
   },
   {
    "from": [
-    3,
-    3,
+    3.5,
+    5,
     0
    ],
    "to": [
-    13,
-    13,
+    12.5,
+    11,
+    1.5
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      0,
+      9.0,
+      6
+     ],
+     "texture": "#cu2"
+    },
+    "south": {
+     "uv": [
+      0,
+      0,
+      9.0,
+      6
+     ],
+     "texture": "#cu2"
+    },
+    "east": {
+     "uv": [
+      0,
+      0,
+      1.5,
+      6
+     ],
+     "texture": "#cu2"
+    },
+    "west": {
+     "uv": [
+      0,
+      0,
+      1.5,
+      6
+     ],
+     "texture": "#cu2"
+    },
+    "up": {
+     "uv": [
+      0,
+      0,
+      9.0,
+      1.5
+     ],
+     "texture": "#cu2"
+    },
+    "down": {
+     "uv": [
+      0,
+      0,
+      9.0,
+      1.5
+     ],
+     "texture": "#cu2"
+    }
+   }
+  },
+  {
+   "from": [
+    5,
+    3.5,
+    0
+   ],
+   "to": [
+    11,
+    12.5,
+    1.5
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      0,
+      6,
+      9.0
+     ],
+     "texture": "#cu2"
+    },
+    "south": {
+     "uv": [
+      0,
+      0,
+      6,
+      9.0
+     ],
+     "texture": "#cu2"
+    },
+    "east": {
+     "uv": [
+      0,
+      0,
+      1.5,
+      9.0
+     ],
+     "texture": "#cu2"
+    },
+    "west": {
+     "uv": [
+      0,
+      0,
+      1.5,
+      9.0
+     ],
+     "texture": "#cu2"
+    },
+    "up": {
+     "uv": [
+      0,
+      0,
+      6,
+      1.5
+     ],
+     "texture": "#cu2"
+    },
+    "down": {
+     "uv": [
+      0,
+      0,
+      6,
+      1.5
+     ],
+     "texture": "#cu2"
+    }
+   }
+  },
+  {
+   "from": [
+    3.8,
+    5.2,
+    1.5
+   ],
+   "to": [
+    4.8,
+    6.2,
     2
    ],
    "faces": {
-    "up": {
-     "texture": "#c"
-    },
-    "down": {
-     "texture": "#c"
-    },
     "north": {
-     "texture": "#c"
+     "uv": [
+      0,
+      0,
+      1.0,
+      1.0
+     ],
+     "texture": "#iron"
     },
     "south": {
-     "texture": "#c"
+     "uv": [
+      0,
+      0,
+      1.0,
+      1.0
+     ],
+     "texture": "#iron"
     },
     "east": {
-     "texture": "#c"
+     "uv": [
+      0,
+      0,
+      0.5,
+      1.0
+     ],
+     "texture": "#iron"
     },
     "west": {
-     "texture": "#c"
+     "uv": [
+      0,
+      0,
+      0.5,
+      1.0
+     ],
+     "texture": "#iron"
+    },
+    "up": {
+     "uv": [
+      0,
+      0,
+      1.0,
+      0.5
+     ],
+     "texture": "#iron"
+    },
+    "down": {
+     "uv": [
+      0,
+      0,
+      1.0,
+      0.5
+     ],
+     "texture": "#iron"
+    }
+   }
+  },
+  {
+   "from": [
+    3.8,
+    9.8,
+    1.5
+   ],
+   "to": [
+    4.8,
+    10.8,
+    2
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      0,
+      1.0,
+      1.0
+     ],
+     "texture": "#iron"
+    },
+    "south": {
+     "uv": [
+      0,
+      0,
+      1.0,
+      1.0
+     ],
+     "texture": "#iron"
+    },
+    "east": {
+     "uv": [
+      0,
+      0,
+      0.5,
+      1.0
+     ],
+     "texture": "#iron"
+    },
+    "west": {
+     "uv": [
+      0,
+      0,
+      0.5,
+      1.0
+     ],
+     "texture": "#iron"
+    },
+    "up": {
+     "uv": [
+      0,
+      0,
+      1.0,
+      0.5
+     ],
+     "texture": "#iron"
+    },
+    "down": {
+     "uv": [
+      0,
+      0,
+      1.0,
+      0.5
+     ],
+     "texture": "#iron"
+    }
+   }
+  },
+  {
+   "from": [
+    11.2,
+    5.2,
+    1.5
+   ],
+   "to": [
+    12.2,
+    6.2,
+    2
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      0,
+      1.0,
+      1.0
+     ],
+     "texture": "#iron"
+    },
+    "south": {
+     "uv": [
+      0,
+      0,
+      1.0,
+      1.0
+     ],
+     "texture": "#iron"
+    },
+    "east": {
+     "uv": [
+      0,
+      0,
+      0.5,
+      1.0
+     ],
+     "texture": "#iron"
+    },
+    "west": {
+     "uv": [
+      0,
+      0,
+      0.5,
+      1.0
+     ],
+     "texture": "#iron"
+    },
+    "up": {
+     "uv": [
+      0,
+      0,
+      1.0,
+      0.5
+     ],
+     "texture": "#iron"
+    },
+    "down": {
+     "uv": [
+      0,
+      0,
+      1.0,
+      0.5
+     ],
+     "texture": "#iron"
+    }
+   }
+  },
+  {
+   "from": [
+    11.2,
+    9.8,
+    1.5
+   ],
+   "to": [
+    12.2,
+    10.8,
+    2
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      0,
+      1.0,
+      1.0
+     ],
+     "texture": "#iron"
+    },
+    "south": {
+     "uv": [
+      0,
+      0,
+      1.0,
+      1.0
+     ],
+     "texture": "#iron"
+    },
+    "east": {
+     "uv": [
+      0,
+      0,
+      0.5,
+      1.0
+     ],
+     "texture": "#iron"
+    },
+    "west": {
+     "uv": [
+      0,
+      0,
+      0.5,
+      1.0
+     ],
+     "texture": "#iron"
+    },
+    "up": {
+     "uv": [
+      0,
+      0,
+      1.0,
+      0.5
+     ],
+     "texture": "#iron"
+    },
+    "down": {
+     "uv": [
+      0,
+      0,
+      1.0,
+      0.5
+     ],
+     "texture": "#iron"
     }
    }
   }

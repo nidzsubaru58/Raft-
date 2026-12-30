@@ -192,6 +192,19 @@ public class ShipTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 100)
+    public static void netBreaksAsOne(GameTestHelper helper) {
+        BlockPos nw = new BlockPos(3, 2, 3);
+        var net = RaftSurvival.MACHINES.get(MachineKind.FISHING_NET.ordinal()).get();
+        helper.setBlock(nw, net);
+        BlockPos at = helper.absolutePos(nw);
+        net.setPlacedBy(helper.getLevel(), at, helper.getBlockState(nw), null, ItemStack.EMPTY);
+        helper.assertBlockPresent(net, nw.east().south());
+        helper.destroyBlock(nw.east().south());
+        for (BlockPos p : new BlockPos[] {nw, nw.east(), nw.south()}) helper.assertBlockPresent(Blocks.AIR, p);
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
     public static void thirstDrainsAndRefills(GameTestHelper helper) {
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
         helper.assertTrue(Thirst.get(player) == Thirst.MAX, "thirst should start full");

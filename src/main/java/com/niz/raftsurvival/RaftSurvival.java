@@ -68,7 +68,7 @@ public class RaftSurvival {
             propeller("huge", 0.14), propeller("huge_plus", 0.18));
     public static final DeferredBlock<net.minecraft.world.level.block.Block> FLOATER = BLOCKS.registerSimpleBlock("floater", wood());
     public static final DeferredBlock<net.minecraft.world.level.block.Block> ANCHOR =
-            BLOCKS.registerSimpleBlock("anchor", BlockBehaviour.Properties.of().strength(3.0F).sound(SoundType.METAL));
+            BLOCKS.registerSimpleBlock("anchor", BlockBehaviour.Properties.of().strength(3.0F).sound(SoundType.METAL).noOcclusion());
     public static final DeferredItem<Item> OIL = ITEMS.registerSimpleItem("oil");
 
     public static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(Registries.ENTITY_TYPE, MODID);
@@ -89,8 +89,7 @@ public class RaftSurvival {
             () -> new MenuType<>(EngineMenu::new, FeatureFlags.DEFAULT_FLAGS));
 
     public static final List<DeferredBlock<MachineBlock>> MACHINES = java.util.Arrays.stream(MachineKind.values())
-            .map(kind -> BLOCKS.register(kind.id(), () -> new MachineBlock(
-                    BlockBehaviour.Properties.of().strength(2.0F).sound(SoundType.WOOD).noOcclusion(), kind))).toList();
+            .map(kind -> BLOCKS.register(kind.id(), () -> machine(kind))).toList();
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<MachineBlockEntity>> MACHINE_ENTITY =
             BLOCK_ENTITIES.register("machine", () -> BlockEntityType.Builder.of(MachineBlockEntity::new,
                     MACHINES.stream().map(DeferredBlock::get).toArray(net.minecraft.world.level.block.Block[]::new)).build(null));
@@ -125,8 +124,13 @@ public class RaftSurvival {
         return BLOCKS.register("propeller_" + size, () -> new PropellerBlock(metal().noOcclusion(), boost));
     }
 
+    private static MachineBlock machine(MachineKind kind) {
+        var properties = BlockBehaviour.Properties.of().strength(2.0F).sound(SoundType.WOOD).noOcclusion();
+        return kind == MachineKind.FISHING_NET ? new FishingNetBlock(properties) : new MachineBlock(properties, kind);
+    }
+
     private static BlockBehaviour.Properties engineProps() {
-        return BlockBehaviour.Properties.of().strength(3.5F).sound(SoundType.METAL);
+        return BlockBehaviour.Properties.of().strength(3.5F).sound(SoundType.METAL).noOcclusion();
     }
 
     private static BlockBehaviour.Properties metal() {
