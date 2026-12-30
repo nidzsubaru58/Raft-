@@ -230,7 +230,8 @@ public class ShipTests {
         helper.runAfterDelay(8, () -> {
             ShipEntity ship = ship(helper);
             helper.assertTrue(!player.isPassenger(), "assembling should not seat the player");
-            var pig = helper.spawn(EntityType.PIG, WHEEL.offset(-1, 1, -1));
+            // without free will, or it can wander off the edge of this small deck
+            var pig = helper.spawnWithNoFreeWill(EntityType.PIG, WHEEL.offset(-1, 1, -1));
             helper.runAfterDelay(30, () -> {
                 helper.assertTrue(pig.onGround() && pig.getY() > ship.getY() - 0.1, "pig fell through the deck: " + pig.getY());
                 var chest = ship.blocks().keySet().stream().filter(p -> ship.blocks().get(p).is(Blocks.CHEST)).findFirst();
