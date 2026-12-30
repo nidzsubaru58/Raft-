@@ -1,6 +1,9 @@
 package com.niz.raftsurvival;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.entity.EntityType;
@@ -138,6 +141,34 @@ public class ShipTests {
         water.setItem(1, new ItemStack(Items.COAL));
         water.work();
         helper.assertTrue(water.getItem(0).is(RaftSurvival.FRESH_WATER.get()), "water was not purified");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void structuresAreValid(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var registry = level.registryAccess().registryOrThrow(Registries.STRUCTURE);
+        for (String name : new String[] {"island", "platform", "wreck", "ruin"}) {
+            var id = ResourceLocation.fromNamespaceAndPath(RaftSurvival.MODID, name);
+            helper.assertTrue(registry.containsKey(id), name + " structure missing");
+            var template = level.getStructureManager().get(id);
+            helper.assertTrue(template.isPresent() && template.get().getSize().getX() > 0, name + " template missing");
+        }
+        BlockPos at = helper.absolutePos(new BlockPos(2, 2, 2));
+        level.getStructureManager().get(ResourceLocation.fromNamespaceAndPath(RaftSurvival.MODID, "platform"))
+                .orElseThrow().placeInWorld(level, at, at, new StructurePlaceSettings(), level.random, 2);
+        ChestBlockEntity chest = (ChestBlockEntity) level.getBlockEntity(at.offset(4, 1, 4));
+        chest.unpackLootTable(null);
+        helper.assertTrue(!chest.isEmpty(), "loot table gave nothing");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void landIsNotAShip(GameTestHelper helper) {
+        helper.setBlock(WHEEL.offset(-2, -1, 0), Blocks.SAND.defaultBlockState());
+        helper.setBlock(WHEEL.offset(-2, -2, 0), Blocks.STONE);
+        Player player = assemble(helper);
+        helper.assertTrue(!player.isPassenger(), "a ship touching land was assembled");
         helper.succeed();
     }
 }

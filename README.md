@@ -1,2 +1,17 @@
-# Raft-
-Bebebeb
+# Raft Survival
+
+Ocean survival and ship building mod for Minecraft 1.21.1 (NeoForge 21.1.x).
+
+## Cara main
+- Pilih World Type **Raft World** (buat world baru).
+- Klik kanan Steering Wheel: berlayar. Shift + klik kanan: helm UI. Masa berlayar tekan E untuk UI.
+- F5 untuk third person, O / U untuk jauh / dekat.
+- Engine (3 tier): Oil di slot atas, Coal di slot bawah. Sambung Propeller guna Drive Pipe.
+- Sail menambah laju tanpa fuel (maksimum 4). Anchor menahan kapal.
+- Kapal 1000+ blok perlu Floater. Iron Hull dikira 3 kali berat.
+- Hull rosak bila melanggar dan masa ribut. Klik setir dengan Repair Hammer (guna 1 papan = 10%).
+- Fishing Net, Rain Collector, Water Purifier, Drying Rack, Cargo Crate, Generator.
+- Pulau, platform terbiar, kapal karam dan ruins muncul di Raft World.
+
+## Build
+GitHub Actions menjalankan `gradle build` dan `gradle runGameTestServer`.

@@ -93,6 +93,11 @@ public class Ships {
                 || state.is(BlockTags.WALL_CORALS) || state.is(Blocks.SEA_PICKLE);
     }
 
+    static boolean isLand(BlockState state) {
+        return state.is(Blocks.BEDROCK) || state.is(Blocks.STONE) || state.is(Blocks.SAND) || state.is(Blocks.SANDSTONE)
+                || state.is(Blocks.GRAVEL) || state.is(Blocks.MOSSY_STONE_BRICKS) || state.is(Blocks.CRACKED_STONE_BRICKS);
+    }
+
     static Set<BlockPos> scan(ServerLevel level, BlockPos start) {
         Set<BlockPos> found = new HashSet<>();
         Deque<BlockPos> queue = new ArrayDeque<>();
@@ -105,7 +110,7 @@ public class Ships {
                 if (found.contains(next)) continue;
                 BlockState state = level.getBlockState(next);
                 if (isOpen(state)) continue;
-                if (state.is(Blocks.BEDROCK)) return null;
+                if (isLand(state)) return null;
                 found.add(next);
                 queue.add(next);
                 if (found.size() > MAX_BLOCKS) return null;
