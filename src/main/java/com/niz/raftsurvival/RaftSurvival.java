@@ -69,6 +69,9 @@ public class RaftSurvival {
     public static final DeferredBlock<net.minecraft.world.level.block.Block> FLOATER = BLOCKS.registerSimpleBlock("floater", wood());
     public static final DeferredBlock<AnchorBlock> ANCHOR = BLOCKS.register("anchor",
             () -> new AnchorBlock(BlockBehaviour.Properties.of().strength(3.0F).sound(SoundType.METAL).noOcclusion()));
+    public static final DeferredBlock<WinchBlock> WINCH = BLOCKS.register("winch",
+            () -> new WinchBlock(BlockBehaviour.Properties.of().strength(2.5F).sound(SoundType.WOOD).noOcclusion()));
+    public static final DeferredItem<Item> CRANK = ITEMS.registerSimpleItem("crank", new Item.Properties().stacksTo(16));
     public static final DeferredItem<RopeItem> ROPE = ITEMS.register("rope", () -> new RopeItem(new Item.Properties()));
     public static final DeferredItem<Item> OIL = ITEMS.registerSimpleItem("oil");
 
@@ -116,6 +119,7 @@ public class RaftSurvival {
         MACHINES.forEach(m -> ITEMS.registerSimpleBlockItem(m.getId().getPath(), m));
         ITEMS.registerSimpleBlockItem("pipe", PIPE);
         ITEMS.registerSimpleBlockItem("anchor", ANCHOR);
+        ITEMS.registerSimpleBlockItem("winch", WINCH);
         ITEMS.registerSimpleBlockItem("engine_mk2", ENGINE_MK2);
         ITEMS.registerSimpleBlockItem("engine_mk3", ENGINE_MK3);
         ITEMS.registerSimpleBlockItem("reinforced_planks", REINFORCED);
@@ -183,7 +187,8 @@ public class RaftSurvival {
         NeoForge.EVENT_BUS.addListener((PlayerInteractEvent.RightClickBlock e) -> {
             if (e.getEntity().isShiftKeyDown() && e.getLevel().getBlockState(e.getPos()).is(WHEEL.get())
                     || e.getEntity().isShiftKeyDown() && e.getEntity().getMainHandItem().isEmpty() == false
-                    && e.getLevel().getBlockState(e.getPos()).is(ANCHOR.get())) {
+                    && (e.getLevel().getBlockState(e.getPos()).is(ANCHOR.get())
+                    || e.getLevel().getBlockState(e.getPos()).is(WINCH.get()))) {
                 e.setUseBlock(TriState.TRUE);
                 e.setUseItem(TriState.FALSE);
             }
@@ -202,6 +207,8 @@ public class RaftSurvival {
             e.accept(PIPE.get());
             e.accept(ANCHOR.get());
             e.accept(ROPE.get());
+            e.accept(WINCH.get());
+            e.accept(CRANK.get());
             e.accept(ENGINE_MK2.get());
             e.accept(ENGINE_MK3.get());
             e.accept(REINFORCED.get());

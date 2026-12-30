@@ -30,5 +30,7 @@
  "item.raftsurvival.fresh_water": "Fresh Water",
  "item.raftsurvival.tide_flask": "Tide Flask",
  "key.raftsurvival.anchor": "Turun / Angkat Anchor",
- "item.raftsurvival.rope": "Tali"
+ "item.raftsurvival.rope": "Tali",
+ "block.raftsurvival.winch": "Win Tali",
+ "item.raftsurvival.crank": "Engkol"
 }

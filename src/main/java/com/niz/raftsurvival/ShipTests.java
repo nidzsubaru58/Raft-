@@ -95,6 +95,7 @@ public class ShipTests {
 
     @GameTest(template = "empty", timeoutTicks = 100)
     public static void anchorHoldsShip(GameTestHelper helper) {
+        helper.setBlock(WHEEL.offset(-1, 0, 0), RaftSurvival.WINCH.get().defaultBlockState().setValue(WinchBlock.CRANK, true));
         helper.setBlock(WHEEL.offset(-1, 0, -1), AnchorBlock.tie(RaftSurvival.ANCHOR.get().defaultBlockState(), new BlockPos(0, 0, 1)));
         Player player = assemble(helper);
         double startX = ship(helper).getX(), startZ = ship(helper).getZ();
@@ -257,6 +258,7 @@ public class ShipTests {
 
     @GameTest(template = "empty", timeoutTicks = 100)
     public static void anchorKeyAndFuelRange(GameTestHelper helper) {
+        helper.setBlock(WHEEL.offset(-1, 0, 0), RaftSurvival.WINCH.get().defaultBlockState().setValue(WinchBlock.CRANK, true));
         helper.setBlock(WHEEL.offset(-1, 0, -1), AnchorBlock.tie(RaftSurvival.ANCHOR.get().defaultBlockState(), new BlockPos(0, 0, 1)));
         helper.setBlock(WHEEL.offset(-1, 0, 1), RaftSurvival.ENGINE.get());
         EngineBlockEntity engine = (EngineBlockEntity) helper.getBlockEntity(WHEEL.offset(-1, 0, 1));

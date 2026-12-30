@@ -1,0 +1,80 @@
+{
+ "multipart": [
+  {
+   "when": {
+    "facing": "south"
+   },
+   "apply": {
+    "model": "raftsurvival:block/winch",
+    "y": 0
+   }
+  },
+  {
+   "when": {
+    "facing": "south",
+    "crank": "true"
+   },
+   "apply": {
+    "model": "raftsurvival:block/winch_crank",
+    "y": 0
+   }
+  },
+  {
+   "when": {
+    "facing": "west"
+   },
+   "apply": {
+    "model": "raftsurvival:block/winch",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "west",
+    "crank": "true"
+   },
+   "apply": {
+    "model": "raftsurvival:block/winch_crank",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "north"
+   },
+   "apply": {
+    "model": "raftsurvival:block/winch",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "north",
+    "crank": "true"
+   },
+   "apply": {
+    "model": "raftsurvival:block/winch_crank",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "east"
+   },
+   "apply": {
+    "model": "raftsurvival:block/winch",
+    "y": 270
+   }
+  },
+  {
+   "when": {
+    "facing": "east",
+    "crank": "true"
+   },
+   "apply": {
+    "model": "raftsurvival:block/winch_crank",
+    "y": 270
+   }
+  }
+ ]
+}

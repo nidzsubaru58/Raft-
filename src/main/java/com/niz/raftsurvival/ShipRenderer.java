@@ -53,11 +53,8 @@ public class ShipRenderer extends EntityRenderer<ShipEntity> {
             } else if (state.getBlock() instanceof PropellerBlock && ship.spins(rel)) {
                 propeller(ship, state, partialTick, pose, buffer, light);
             } else if (state.getBlock() instanceof AnchorBlock) {
-                boolean down = ship.isAnchored() && state.getValue(AnchorBlock.TIED);
-                if (down) AnchorRenderer.lowered(state, pose, buffer, light);
-                else dispatcher.renderSingleBlock(state.setValue(AnchorBlock.DROPPED, false), pose, buffer, light,
-                        OverlayTexture.NO_OVERLAY, ModelData.EMPTY, null);
-                AnchorRenderer.rope(state, down, pose, buffer, light);
+                float down = state.getValue(AnchorBlock.TIED) ? Mth.lerp(partialTick, ship.anchorDropO, ship.anchorDrop) : 0;
+                AnchorRenderer.draw(state, ship.getY() + rel.getY(), Math.max(0, down), pose, buffer, light);
             } else {
                 dispatcher.renderSingleBlock(state, pose, buffer, light, OverlayTexture.NO_OVERLAY, ModelData.EMPTY, null);
             }

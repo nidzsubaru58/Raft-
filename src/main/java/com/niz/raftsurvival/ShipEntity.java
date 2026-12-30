@@ -79,6 +79,7 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
     private Set<BlockPos> powered;
     private float floatY;
     public float blades, bladesO;
+    public float anchorDrop = -1, anchorDropO;   // client only
 
     // client-only animation state
     public float wheel, wheelO, roll, rollO, pitch, pitchO;
@@ -237,7 +238,7 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
 
     boolean usable(BlockPos rel) {
         BlockState state = blocks.get(rel);
-        return state != null && (state.is(RaftSurvival.WHEEL.get()) || state.getBlock() instanceof AnchorBlock
+        return state != null && (state.is(RaftSurvival.WHEEL.get()) || state.getBlock() instanceof AnchorBlock || state.getBlock() instanceof WinchBlock
                 || slots(state) > 0);
     }
 
@@ -255,13 +256,14 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
         if (state.is(RaftSurvival.WHEEL.get())) {
             if (sneak) HelmMenu.open(player, null, this);
             else drive(player);
-        } else if (state.getBlock() instanceof AnchorBlock) {
-            if (!state.getValue(AnchorBlock.TIED)) {
-                AnchorBlock.say(player, "Anchor ni takde tali");
+        } else if (state.getBlock() instanceof AnchorBlock || state.getBlock() instanceof WinchBlock) {
+            if (!hasAnchor()) {
+                AnchorBlock.say(player, "Perlu anchor bertali pada Win Tali yang ada Engkol");
                 return;
             }
             entityData.set(ANCHORED, !sneak);
-            AnchorBlock.say(player, sneak ? "Anchor ditarik balik" : "Anchor dijatuhkan");
+            WinchBlock.sound(level(), blockPosition());
+            AnchorBlock.say(player, sneak ? "Anchor dinaikkan" : "Anchor diturunkan");
         } else {
             openContainer(player, rel, slots(state));
         }
@@ -446,7 +448,7 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
     public int range() { return entityData.get(RANGE); }
 
     public boolean hasAnchor() {
-        return blocks.values().stream().anyMatch(s -> s.getBlock() instanceof AnchorBlock && s.getValue(AnchorBlock.TIED));
+        return blocks.entrySet().stream().anyMatch(e -> AnchorBlock.ready(blocks::get, e.getKey(), e.getValue()));
     }
 
     public void toggleAnchor() {
@@ -631,6 +633,9 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
         double dx = getX() - xo, dz = getZ() - zo;
         Vec3 forward = Vec3.directionFromRotation(0, getYRot());
         double moving = dx * forward.x + dz * forward.z;
+        float down = isAnchored() ? 1 : 0;
+        anchorDropO = anchorDrop < 0 ? down : anchorDrop;
+        anchorDrop = anchorDrop < 0 ? down : Mth.approach(anchorDrop, down, 0.025F);
         hudSpeed += (float) (Math.hypot(dx, dz) * 20 - hudSpeed) * 0.15F;
         float turn = Mth.wrapDegrees(getYRot() - yRotO);
         wheelO = wheel;
