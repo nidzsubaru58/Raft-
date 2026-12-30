@@ -2,18 +2,18 @@
  "type": "minecraft:crafting_shaped",
  "pattern": [
   "TTT",
-  "S S",
+  "F F",
   "P P"
  ],
  "key": {
   "T": {
    "item": "minecraft:stick"
   },
+  "F": {
+   "item": "raftsurvival:plant_fiber"
+  },
   "P": {
    "tag": "minecraft:planks"
-  },
-  "S": {
-   "item": "minecraft:string"
   }
  },
  "result": {

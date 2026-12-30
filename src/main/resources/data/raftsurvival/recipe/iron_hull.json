@@ -1,12 +1,12 @@
 {
  "type": "minecraft:crafting_shaped",
  "pattern": [
-  "II",
-  "II"
+  "SS",
+  "SS"
  ],
  "key": {
-  "I": {
-   "item": "minecraft:iron_ingot"
+  "S": {
+   "item": "raftsurvival:scrap_metal"
   }
  },
  "result": {

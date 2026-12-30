@@ -1,11 +1,14 @@
 {
  "type": "minecraft:crafting_shaped",
  "pattern": [
-  "SSS",
+  "RSR",
   "WWW",
   "WWW"
  ],
  "key": {
+  "R": {
+   "item": "raftsurvival:rope"
+  },
   "S": {
    "item": "minecraft:stick"
   },

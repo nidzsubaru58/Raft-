@@ -274,4 +274,57 @@ public class ShipTests {
             helper.succeed();
         });
     }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void everyRecipeLoads(GameTestHelper helper) {
+        var recipes = helper.getLevel().getRecipeManager();
+        for (String name : new String[] {"acacia_ship_railing", "anchor", "birch_ship_railing", "cargo_crate", "copper_coil", "crank", "driftwood_planks", "drying_rack", "engine", "engine_mk2", "engine_mk3", "fishing_net", "floater", "generator", "grappling_hook", "grill", "iron_hull", "oak_ship_railing", "oil", "pipe", "plant_fiber_kelp", "plant_fiber_seagrass", "propeller_huge", "propeller_huge_plus", "propeller_large", "propeller_medium", "propeller_small", "rain_collector", "reinforced_planks", "repair_hammer", "rope", "rope_fiber", "sail", "ship_window", "spruce_ship_railing", "steering_wheel", "water_purifier", "winch"}) {
+            helper.assertTrue(recipes.byKey(ResourceLocation.fromNamespaceAndPath(RaftSurvival.MODID, name)).isPresent(),
+                    "recipe did not load: " + name);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 300)
+    public static void grillMeltsScrapAndCooks(GameTestHelper helper) {
+        BlockPos at = new BlockPos(3, 2, 3);
+        helper.setBlock(at, RaftSurvival.MACHINES.get(MachineKind.GRILL.ordinal()).get());
+        MachineBlockEntity grill = (MachineBlockEntity) helper.getBlockEntity(at);
+        grill.setItem(0, new ItemStack(Items.COD));
+        grill.setItem(1, new ItemStack(RaftSurvival.SCRAP.get()));
+        grill.setItem(2, new ItemStack(Items.COAL));
+        grill.work();
+        grill.work();
+        helper.assertTrue(grill.countItem(Items.COOKED_COD) == 1, "fish not cooked");
+        helper.assertTrue(grill.countItem(Items.IRON_NUGGET) == 3, "scrap not melted");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void hookReelsInFlotsam(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        var from = helper.absoluteVec(new net.minecraft.world.phys.Vec3(3.5, 3, 3.5));
+        player.setPos(from);
+        Flotsam thing = new Flotsam(RaftSurvival.FLOTSAM.get(), helper.getLevel());
+        thing.setItem(new ItemStack(RaftSurvival.PLASTIC.get()));
+        thing.setPos(from.add(0, 0, 4));
+        helper.getLevel().addFreshEntity(thing);
+        thing.hook(player);
+        helper.succeedWhen(() -> helper.assertTrue(
+                player.getInventory().countItem(RaftSurvival.PLASTIC.get()) == 1, "not reeled in yet"));
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void railingsJoinUp(GameTestHelper helper) {
+        BlockPos a = new BlockPos(3, 2, 3), b = a.east();
+        helper.setBlock(a, RaftSurvival.RAILINGS.get(0).get());
+        helper.setBlock(b, RaftSurvival.RAILINGS.get(2).get());
+        helper.runAfterDelay(2, () -> {
+            var state = helper.getBlockState(b);
+            var joined = state.updateShape(net.minecraft.core.Direction.WEST, helper.getBlockState(a),
+                    helper.getLevel(), helper.absolutePos(b), helper.absolutePos(a));
+            helper.assertTrue(joined.getValue(net.minecraft.world.level.block.FenceBlock.WEST), "railings do not join");
+            helper.succeed();
+        });
+    }
 }

@@ -35,6 +35,7 @@ public class MachineBlock extends Block implements EntityBlock {
             case DRYING_RACK -> 15;
             case CARGO_CRATE -> 16;
             case GENERATOR -> 13;
+            case GRILL -> 11;
         };
         return Block.box(0, 0, 0, 16, height, 16);
     }

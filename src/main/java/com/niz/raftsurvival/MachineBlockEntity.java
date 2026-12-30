@@ -68,7 +68,39 @@ public class MachineBlockEntity extends BaseContainerBlockEntity {
                 setChanged();
             }
             case CARGO_CRATE -> { }
+            case GRILL -> grill();
         }
+    }
+
+    private static boolean grillable(ItemStack s) {
+        return s.is(Items.COD) || s.is(Items.SALMON) || s.is(RaftSurvival.SCRAP.get());
+    }
+
+    /** Cooks fish or melts scrap. One coal does eight jobs, one driftwood does one. */
+    private void grill() {
+        if (!has(MachineBlockEntity::grillable)) return;
+        if (charge <= 0) {
+            if (burnCoal()) charge = 8;
+            else if (burn(RaftSurvival.DRIFTWOOD.get())) charge = 1;
+            else return;
+        }
+        charge--;
+        if (!convert(Items.COD, new ItemStack(Items.COOKED_COD))
+                && !convert(Items.SALMON, new ItemStack(Items.COOKED_SALMON))) {
+            convert(RaftSurvival.SCRAP.get(), new ItemStack(Items.IRON_NUGGET, 3));
+        }
+        effect(ParticleTypes.FLAME);
+        setChanged();
+    }
+
+    private boolean burn(net.minecraft.world.item.Item fuel) {
+        for (ItemStack stack : items) {
+            if (stack.is(fuel)) {
+                stack.shrink(1);
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Water within two blocks sideways and up to two below, so a net on deck reaches the sea. */
@@ -107,6 +139,9 @@ public class MachineBlockEntity extends BaseContainerBlockEntity {
                     ? "Rak: sedang mengering" : "Rak: masukkan ikan mentah atau kelp";
             case GENERATOR -> charge > 0 || has(EngineMenu::isCoal) ? "Generator: hidup" : "Generator: masukkan coal";
             case CARGO_CRATE -> "Cargo Crate";
+            case GRILL -> !has(MachineBlockEntity::grillable) ? "Grill: masukkan ikan mentah atau Scrap Metal"
+                    : charge > 0 || has(EngineMenu::isCoal) || has(s -> s.is(RaftSurvival.DRIFTWOOD.get()))
+                    ? "Grill: sedang memasak" : "Grill: perlu coal atau Driftwood";
         };
     }
 

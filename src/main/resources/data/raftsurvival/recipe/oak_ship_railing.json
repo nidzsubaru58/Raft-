@@ -1,0 +1,19 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "pattern": [
+  "PRP",
+  "PRP"
+ ],
+ "key": {
+  "P": {
+   "item": "minecraft:oak_planks"
+  },
+  "R": {
+   "item": "raftsurvival:rope"
+  }
+ },
+ "result": {
+  "id": "raftsurvival:oak_ship_railing",
+  "count": 6
+ }
+}

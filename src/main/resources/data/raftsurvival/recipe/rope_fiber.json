@@ -1,0 +1,15 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "pattern": [
+  "FFF"
+ ],
+ "key": {
+  "F": {
+   "item": "raftsurvival:plant_fiber"
+  }
+ },
+ "result": {
+  "id": "raftsurvival:rope",
+  "count": 1
+ }
+}

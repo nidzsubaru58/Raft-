@@ -1,0 +1,16 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "pattern": [
+  "DD",
+  "DD"
+ ],
+ "key": {
+  "D": {
+   "item": "raftsurvival:driftwood"
+  }
+ },
+ "result": {
+  "id": "minecraft:oak_planks",
+  "count": 4
+ }
+}

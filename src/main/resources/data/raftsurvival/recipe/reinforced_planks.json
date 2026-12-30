@@ -1,14 +1,14 @@
 {
  "type": "minecraft:crafting_shaped",
  "pattern": [
-  "PIP"
+  "PDP"
  ],
  "key": {
   "P": {
    "tag": "minecraft:planks"
   },
-  "I": {
-   "item": "minecraft:iron_nugget"
+  "D": {
+   "item": "raftsurvival:driftwood"
   }
  },
  "result": {

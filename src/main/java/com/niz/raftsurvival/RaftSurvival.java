@@ -73,6 +73,16 @@ public class RaftSurvival {
             () -> new WinchBlock(BlockBehaviour.Properties.of().strength(2.5F).sound(SoundType.WOOD).noOcclusion()));
     public static final DeferredItem<Item> CRANK = ITEMS.registerSimpleItem("crank", new Item.Properties().stacksTo(16));
     public static final DeferredItem<RopeItem> ROPE = ITEMS.register("rope", () -> new RopeItem(new Item.Properties()));
+    public static final DeferredItem<Item> SCRAP = ITEMS.registerSimpleItem("scrap_metal");
+    public static final DeferredItem<Item> PLASTIC = ITEMS.registerSimpleItem("plastic");
+    public static final DeferredItem<Item> DRIFTWOOD = ITEMS.registerSimpleItem("driftwood");
+    public static final DeferredItem<Item> FIBER = ITEMS.registerSimpleItem("plant_fiber");
+    public static final DeferredItem<Item> COIL = ITEMS.registerSimpleItem("copper_coil");
+    public static final DeferredItem<GrapplingHookItem> HOOK = ITEMS.register("grappling_hook",
+            () -> new GrapplingHookItem(new Item.Properties().durability(64)));
+    public static final List<DeferredBlock<net.minecraft.world.level.block.FenceBlock>> RAILINGS =
+            java.util.stream.Stream.of("oak", "spruce", "birch", "acacia").map(wood -> BLOCKS.register(wood + "_ship_railing",
+                    () -> new net.minecraft.world.level.block.FenceBlock(wood().noOcclusion()))).toList();
     public static final DeferredItem<Item> OIL = ITEMS.registerSimpleItem("oil");
 
     public static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(Registries.ENTITY_TYPE, MODID);
@@ -130,6 +140,7 @@ public class RaftSurvival {
         ITEMS.registerSimpleBlockItem("steering_wheel", WHEEL);
         ITEMS.registerSimpleBlockItem("engine", ENGINE);
         ITEMS.registerSimpleBlockItem("floater", FLOATER);
+        RAILINGS.forEach(r -> ITEMS.registerSimpleBlockItem(r.getId().getPath(), r));
     }
 
     static void buildStarterRaft(ServerLevel level, BlockPos centre) {
@@ -209,6 +220,8 @@ public class RaftSurvival {
             e.accept(ROPE.get());
             e.accept(WINCH.get());
             e.accept(CRANK.get());
+            List.of(SCRAP, PLASTIC, DRIFTWOOD, FIBER, COIL, HOOK).forEach(i -> e.accept(i.get()));
+            RAILINGS.forEach(r -> e.accept(r.get()));
             e.accept(ENGINE_MK2.get());
             e.accept(ENGINE_MK3.get());
             e.accept(REINFORCED.get());

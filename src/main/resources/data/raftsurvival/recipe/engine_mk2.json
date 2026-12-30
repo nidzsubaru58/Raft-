@@ -1,16 +1,16 @@
 {
  "type": "minecraft:crafting_shaped",
  "pattern": [
-  "GIG",
-  "IEI",
-  "GIG"
+  "GCG",
+  "CEC",
+  "GCG"
  ],
  "key": {
   "G": {
    "item": "minecraft:gold_ingot"
   },
-  "I": {
-   "item": "minecraft:iron_ingot"
+  "C": {
+   "item": "raftsurvival:copper_coil"
   },
   "E": {
    "item": "raftsurvival:engine"

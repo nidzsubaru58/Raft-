@@ -25,6 +25,7 @@ public class Flotsam extends Entity {
     private static final EntityDataAccessor<ItemStack> ITEM =
             SynchedEntityData.defineId(Flotsam.class, EntityDataSerializers.ITEM_STACK);
     private static final int LIFE = 3600;
+    private Player hookedBy;
 
     public Flotsam(EntityType<?> type, Level level) {
         super(type, level);
@@ -34,21 +35,47 @@ public class Flotsam extends Entity {
     void setItem(ItemStack stack) { entityData.set(ITEM, stack); }
     public boolean isCrate() { return item().is(RaftSurvival.MACHINES.get(MachineKind.CARGO_CRATE.ordinal()).asItem()); }
 
+    void hook(Player player) { hookedBy = player; }
+
+    /** Flies to whoever threw the hook, with a line of sparks as the rope. */
+    private void reel() {
+        if (!hookedBy.isAlive() || hookedBy.level() != level() || distanceTo(hookedBy) > GrapplingHookItem.RANGE * 2) {
+            hookedBy = null;
+            return;
+        }
+        var to = hookedBy.position().add(0, 0.8, 0).subtract(position());
+        if (to.length() < 1.2) {
+            collect(hookedBy);
+            return;
+        }
+        setPos(position().add(to.normalize().scale(0.6)));
+        if (level() instanceof net.minecraft.server.level.ServerLevel server) {
+            var hand = hookedBy.position().add(0, 1.1, 0);
+            for (double t = 0; t < 1; t += 0.1) {
+                var p = hand.lerp(position().add(0, 0.3, 0), t);
+                server.sendParticles(net.minecraft.core.particles.ParticleTypes.CRIT, p.x, p.y, p.z, 1, 0, 0, 0, 0);
+            }
+        }
+    }
+
     static ItemStack randomFind(RandomSource random) {
         if (random.nextInt(6) == 0) {
             return new ItemStack(RaftSurvival.MACHINES.get(MachineKind.CARGO_CRATE.ordinal()).asItem());
         }
-        Item[] rubbish = {Items.KELP, Items.SEAGRASS, Items.STRING, Items.STICK, Items.OAK_PLANKS,
-                Items.SPRUCE_PLANKS, Items.BOWL, Items.GLASS_BOTTLE, Items.BAMBOO};
+        Item scrap = RaftSurvival.SCRAP.get(), plastic = RaftSurvival.PLASTIC.get(),
+                wood = RaftSurvival.DRIFTWOOD.get(), fiber = RaftSurvival.FIBER.get();
+        // materials are listed twice so that they turn up more often than plain rubbish
+        Item[] rubbish = {scrap, scrap, plastic, plastic, wood, wood, fiber, fiber, Items.KELP, Items.SEAGRASS,
+                Items.STRING, Items.STICK, Items.OAK_PLANKS, Items.SPRUCE_PLANKS, Items.BOWL, Items.GLASS_BOTTLE, Items.BAMBOO};
         return new ItemStack(rubbish[random.nextInt(rubbish.length)], 1 + random.nextInt(2));
     }
 
     /** What is inside a crate: mostly junk, sometimes useful, rarely good. */
     static List<ItemStack> crateLoot(RandomSource random) {
         int luck = random.nextInt(100);
-        Item[] pool = luck < 50 ? new Item[] {Items.KELP, Items.STICK, Items.ROTTEN_FLESH, Items.BOWL, Items.DEAD_BUSH, Items.STRING}
-                : luck < 90 ? new Item[] {Items.OAK_PLANKS, Items.STRING, Items.COD, Items.COAL, Items.GLASS_BOTTLE, Items.IRON_NUGGET}
-                : new Item[] {Items.IRON_INGOT, Items.COPPER_INGOT, Items.COAL, Items.BREAD, RaftSurvival.OIL.get()};
+        Item[] pool = luck < 50 ? new Item[] {Items.KELP, Items.STICK, Items.ROTTEN_FLESH, Items.BOWL, Items.DEAD_BUSH, RaftSurvival.FIBER.get(), RaftSurvival.DRIFTWOOD.get()}
+                : luck < 90 ? new Item[] {Items.OAK_PLANKS, Items.STRING, Items.COD, Items.COAL, Items.GLASS_BOTTLE, RaftSurvival.SCRAP.get(), RaftSurvival.PLASTIC.get()}
+                : new Item[] {Items.IRON_INGOT, Items.COPPER_INGOT, Items.COAL, Items.BREAD, RaftSurvival.OIL.get(), RaftSurvival.COIL.get(), RaftSurvival.SCRAP.get()};
         List<ItemStack> loot = new ArrayList<>();
         int rolls = 2 + random.nextInt(3);
         for (int i = 0; i < rolls; i++) {
@@ -61,9 +88,13 @@ public class Flotsam extends Entity {
     public void tick() {
         super.tick();
         if (level().isClientSide) return;
-        if (tickCount > LIFE || !level().getFluidState(blockPosition().below()).is(net.minecraft.tags.FluidTags.WATER)
-                && !level().getFluidState(blockPosition()).is(net.minecraft.tags.FluidTags.WATER)) {
+        if (hookedBy == null && (tickCount > LIFE || !level().getFluidState(blockPosition().below()).is(net.minecraft.tags.FluidTags.WATER)
+                && !level().getFluidState(blockPosition()).is(net.minecraft.tags.FluidTags.WATER))) {
             discard();
+            return;
+        }
+        if (hookedBy != null) {
+            reel();
             return;
         }
         var way = Drift.current(level().getGameTime());

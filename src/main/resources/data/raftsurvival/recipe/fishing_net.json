@@ -1,13 +1,13 @@
 {
  "type": "minecraft:crafting_shaped",
  "pattern": [
-  "S S",
-  "S S",
-  "PSP"
+  "F F",
+  "F F",
+  "PFP"
  ],
  "key": {
-  "S": {
-   "item": "minecraft:string"
+  "F": {
+   "item": "raftsurvival:plant_fiber"
   },
   "P": {
    "tag": "minecraft:planks"

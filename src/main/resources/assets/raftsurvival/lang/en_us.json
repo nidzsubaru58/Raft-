@@ -32,5 +32,16 @@
  "key.raftsurvival.anchor": "Turun / Angkat Anchor",
  "item.raftsurvival.rope": "Tali",
  "block.raftsurvival.winch": "Win Tali",
- "item.raftsurvival.crank": "Engkol"
+ "item.raftsurvival.crank": "Engkol",
+ "item.raftsurvival.scrap_metal": "Scrap Metal",
+ "item.raftsurvival.plastic": "Plastic",
+ "item.raftsurvival.driftwood": "Driftwood",
+ "item.raftsurvival.plant_fiber": "Plant Fiber",
+ "item.raftsurvival.copper_coil": "Copper Coil",
+ "item.raftsurvival.grappling_hook": "Grappling Hook",
+ "block.raftsurvival.grill": "Grill",
+ "block.raftsurvival.oak_ship_railing": "Oak Ship Railing",
+ "block.raftsurvival.spruce_ship_railing": "Spruce Ship Railing",
+ "block.raftsurvival.birch_ship_railing": "Birch Ship Railing",
+ "block.raftsurvival.acacia_ship_railing": "Acacia Ship Railing"
 }

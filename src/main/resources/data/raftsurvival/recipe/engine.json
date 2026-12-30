@@ -1,23 +1,23 @@
 {
-  "type": "minecraft:crafting_shaped",
-  "pattern": [
-    "III",
-    "IFI",
-    "ICI"
-  ],
-  "key": {
-    "I": {
-      "item": "minecraft:iron_ingot"
-    },
-    "F": {
-      "item": "minecraft:furnace"
-    },
-    "C": {
-      "item": "minecraft:coal"
-    }
+ "type": "minecraft:crafting_shaped",
+ "pattern": [
+  "SSS",
+  "SFS",
+  "SCS"
+ ],
+ "key": {
+  "S": {
+   "item": "raftsurvival:scrap_metal"
   },
-  "result": {
-    "id": "raftsurvival:engine",
-    "count": 1
+  "F": {
+   "item": "minecraft:furnace"
+  },
+  "C": {
+   "item": "minecraft:coal"
   }
+ },
+ "result": {
+  "id": "raftsurvival:engine",
+  "count": 1
+ }
 }

@@ -1,16 +1,16 @@
 {
  "type": "minecraft:crafting_shaped",
  "pattern": [
-  "IRI",
-  "IFI",
-  "III"
+  "SCS",
+  "SFS",
+  "SSS"
  ],
  "key": {
-  "I": {
-   "item": "minecraft:iron_ingot"
+  "S": {
+   "item": "raftsurvival:scrap_metal"
   },
-  "R": {
-   "item": "minecraft:redstone"
+  "C": {
+   "item": "raftsurvival:copper_coil"
   },
   "F": {
    "item": "minecraft:furnace"

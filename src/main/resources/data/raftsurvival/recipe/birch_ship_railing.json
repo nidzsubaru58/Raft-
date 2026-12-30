@@ -1,0 +1,19 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "pattern": [
+  "PRP",
+  "PRP"
+ ],
+ "key": {
+  "P": {
+   "item": "minecraft:birch_planks"
+  },
+  "R": {
+   "item": "raftsurvival:rope"
+  }
+ },
+ "result": {
+  "id": "raftsurvival:birch_ship_railing",
+  "count": 6
+ }
+}

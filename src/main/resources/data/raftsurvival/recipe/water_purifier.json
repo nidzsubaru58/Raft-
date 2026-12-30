@@ -1,9 +1,9 @@
 {
  "type": "minecraft:crafting_shaped",
  "pattern": [
-  "IGI",
-  "IBI",
-  "IFI"
+  "SGS",
+  "SBS",
+  "SCS"
  ],
  "key": {
   "G": {
@@ -12,11 +12,11 @@
   "B": {
    "item": "minecraft:bucket"
   },
-  "I": {
-   "item": "minecraft:iron_ingot"
+  "S": {
+   "item": "raftsurvival:scrap_metal"
   },
-  "F": {
-   "item": "minecraft:furnace"
+  "C": {
+   "item": "raftsurvival:copper_coil"
   }
  },
  "result": {

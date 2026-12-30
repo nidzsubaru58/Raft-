@@ -1,9 +1,9 @@
 {
  "type": "minecraft:crafting_shaped",
  "pattern": [
-  "DID",
+  "DCD",
   "IEI",
-  "DID"
+  "DCD"
  ],
  "key": {
   "D": {
@@ -11,6 +11,9 @@
   },
   "I": {
    "item": "minecraft:iron_block"
+  },
+  "C": {
+   "item": "raftsurvival:copper_coil"
   },
   "E": {
    "item": "raftsurvival:engine_mk2"

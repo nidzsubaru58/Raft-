@@ -1,0 +1,20 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "pattern": [
+  " S ",
+  "SRS",
+  " R "
+ ],
+ "key": {
+  "S": {
+   "item": "raftsurvival:scrap_metal"
+  },
+  "R": {
+   "item": "raftsurvival:rope"
+  }
+ },
+ "result": {
+  "id": "raftsurvival:grappling_hook",
+  "count": 1
+ }
+}

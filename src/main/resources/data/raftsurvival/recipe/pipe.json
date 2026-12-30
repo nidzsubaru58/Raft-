@@ -1,14 +1,14 @@
 {
  "type": "minecraft:crafting_shaped",
  "pattern": [
-  "CIC"
+  "CSC"
  ],
  "key": {
   "C": {
    "item": "minecraft:copper_ingot"
   },
-  "I": {
-   "item": "minecraft:iron_ingot"
+  "S": {
+   "item": "raftsurvival:scrap_metal"
   }
  },
  "result": {
