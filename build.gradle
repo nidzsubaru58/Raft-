@@ -2,7 +2,7 @@ plugins {
     id 'java-library'
     id 'net.neoforged.moddev' version '2.0.78'
 }
-version = '0.16.0'
+version = '0.16.1'
 group = 'com.niz'
 base { archivesName = 'raftsurvival' }
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
@@ -17,3 +17,14 @@ neoForge {
     }
 }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+
+// the tests run next to Lithium, which changes the same collision code as our ship decks
+repositories {
+    exclusiveContent {
+        forRepository { maven { url = 'https://api.modrinth.com/maven' } }
+        filter { includeGroup 'maven.modrinth' }
+    }
+}
+dependencies {
+    runtimeOnly 'maven.modrinth:lithium:mc1.21.1-0.15.4-neoforge'
+}

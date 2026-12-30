@@ -152,16 +152,26 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
         }
     }
 
-    public static List<net.minecraft.world.phys.shapes.VoxelShape> addDecks(Level level, Entity self,
-            net.minecraft.world.phys.AABB query, List<net.minecraft.world.phys.shapes.VoxelShape> others) {
-        if (LOADED.isEmpty() || self == null || self instanceof ShipEntity || self.isPassenger()) return others;
-        List<net.minecraft.world.phys.shapes.VoxelShape> all = null;
+    /** Stops a movement at the decks of nearby ships, stepping up low edges like normal ground. */
+    public static Vec3 collideDecks(Entity self, Vec3 move) {
+        if (LOADED.isEmpty() || self instanceof ShipEntity || self.isPassenger() || self.noPhysics) return move;
+        var box = self.getBoundingBox();
+        float step = self.maxUpStep();
+        var area = box.expandTowards(move).expandTowards(0, step, 0).expandTowards(0, -step, 0).inflate(1.0E-7);
+        List<net.minecraft.world.phys.shapes.VoxelShape> decks = new ArrayList<>();
         for (ShipEntity ship : LOADED) {
-            if (ship.level() != level || ship.isRemoved() || !ship.reach().intersects(query)) continue;
-            if (all == null) all = new ArrayList<>(others);
-            ship.boxes(ship.position(), ship.getYRot(), query.inflate(1.0E-7), all);
+            if (ship.level() != self.level() || ship.isRemoved() || !ship.reach().intersects(area)) continue;
+            ship.boxes(ship.position(), ship.getYRot(), area, decks);
         }
-        return all == null ? others : all;
+        if (decks.isEmpty()) return move;
+        Vec3 done = Entity.collideBoundingBox(self, move, box, self.level(), decks);
+        boolean blocked = done.x != move.x || done.z != move.z;
+        boolean grounded = self.onGround() || move.y < 0 && done.y != move.y;
+        if (!blocked || !grounded || step <= 0) return done;
+        Vec3 up = Entity.collideBoundingBox(self, new Vec3(move.x, step, move.z), box, self.level(), decks);
+        Vec3 down = Entity.collideBoundingBox(self, new Vec3(0, -up.y, 0), box.move(up), self.level(), decks);
+        Vec3 stepped = up.add(down);
+        return stepped.horizontalDistanceSqr() > done.horizontalDistanceSqr() ? stepped : done;
     }
 
     private net.minecraft.world.phys.AABB reach() {
