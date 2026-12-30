@@ -112,6 +112,7 @@ public class ShipTests {
                 var state = helper.getBlockState(p);
                 if (!state.is(RaftSurvival.WHEEL.get())) continue;
                 helper.assertTrue(state.getValue(SteeringWheelBlock.DAMAGE) == 3, "damage was not saved");
+                player.getInventory().add(new ItemStack(Items.OAK_PLANKS, 4));
                 SteeringWheelBlock.repair(helper.getLevel(), helper.absolutePos(p), state, player);
                 helper.assertTrue(helper.getBlockState(p).getValue(SteeringWheelBlock.DAMAGE) == 2, "repair failed");
                 helper.succeed();
