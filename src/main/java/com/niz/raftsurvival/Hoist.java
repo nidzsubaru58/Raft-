@@ -22,6 +22,8 @@ final class Hoist {
         return sunk;
     }
 
+    float depth() { return Math.max(0, sunk); }
+
     /** Distance from the underside of an anchor at (x, y, z) to the first solid block under it. */
     static float floor(BlockGetter level, double x, double y, double z) {
         BlockPos.MutableBlockPos pos = BlockPos.containing(x, y + 0.01, z).mutable();

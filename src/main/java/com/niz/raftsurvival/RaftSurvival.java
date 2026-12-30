@@ -84,6 +84,16 @@ public class RaftSurvival {
             java.util.stream.Stream.of("oak", "spruce", "birch", "acacia").map(wood -> BLOCKS.register(wood + "_ship_railing",
                     () -> new net.minecraft.world.level.block.FenceBlock(wood().noOcclusion()))).toList();
     public static final DeferredItem<Item> OIL = ITEMS.registerSimpleItem("oil");
+    public static final DeferredBlock<RudderBlock> RUDDER = BLOCKS.register("rudder",
+            () -> new RudderBlock(wood().noOcclusion()));
+    public static final DeferredBlock<MastBlock> MAST = BLOCKS.register("mast",
+            () -> new MastBlock(wood().noOcclusion()));
+    public static final DeferredBlock<FuelTankBlock> FUEL_TANK = BLOCKS.register("fuel_tank",
+            () -> new FuelTankBlock(engineProps()));
+    public static final DeferredBlock<BilgePumpBlock> BILGE_PUMP = BLOCKS.register("bilge_pump",
+            () -> new BilgePumpBlock(metal().noOcclusion()));
+    public static final DeferredItem<SextantItem> SEXTANT = ITEMS.register("sextant",
+            () -> new SextantItem(new Item.Properties().stacksTo(1)));
 
     public static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(Registries.ENTITY_TYPE, MODID);
     public static final DeferredHolder<EntityType<?>, EntityType<ShipEntity>> SHIP = ENTITIES.register("ship",
@@ -114,6 +124,9 @@ public class RaftSurvival {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<AnchorBlockEntity>> ANCHOR_ENTITY =
             BLOCK_ENTITIES.register("anchor",
                     () -> BlockEntityType.Builder.of(AnchorBlockEntity::new, ANCHOR.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FuelTankBlockEntity>> TANK_ENTITY =
+            BLOCK_ENTITIES.register("fuel_tank",
+                    () -> BlockEntityType.Builder.of(FuelTankBlockEntity::new, FUEL_TANK.get()).build(null));
     public static final DeferredItem<Item> FRESH_WATER = ITEMS.registerSimpleItem("fresh_water",
             new Item.Properties().food(new net.minecraft.world.food.FoodProperties.Builder()
                     .nutrition(3).saturationModifier(0.4F).alwaysEdible().build()));
@@ -128,6 +141,10 @@ public class RaftSurvival {
     static {
         MACHINES.forEach(m -> ITEMS.registerSimpleBlockItem(m.getId().getPath(), m));
         ITEMS.registerSimpleBlockItem("pipe", PIPE);
+        ITEMS.registerSimpleBlockItem("rudder", RUDDER);
+        ITEMS.registerSimpleBlockItem("mast", MAST);
+        ITEMS.registerSimpleBlockItem("fuel_tank", FUEL_TANK);
+        ITEMS.registerSimpleBlockItem("bilge_pump", BILGE_PUMP);
         ITEMS.registerSimpleBlockItem("anchor", ANCHOR);
         ITEMS.registerSimpleBlockItem("winch", WINCH);
         ITEMS.registerSimpleBlockItem("engine_mk2", ENGINE_MK2);
@@ -184,10 +201,12 @@ public class RaftSurvival {
         NeoForge.EVENT_BUS.addListener(Thirst::onTick);
         NeoForge.EVENT_BUS.addListener(Drift::onTick);
         NeoForge.EVENT_BUS.addListener(Thirst::onDrink);
+        NeoForge.EVENT_BUS.addListener(Nav::onSpyglass);
         modBus.addListener((RegisterPayloadHandlersEvent e) -> {
             var registrar = e.registrar("1");
             registrar.playToClient(ThirstPayload.TYPE, ThirstPayload.CODEC,
                     (payload, context) -> ThirstPayload.client = payload.value());
+            registrar.playToClient(NavPayload.TYPE, NavPayload.CODEC, (payload, context) -> payload.receive());
             registrar.playToServer(AnchorPayload.TYPE, AnchorPayload.CODEC,
                     (payload, context) -> AnchorPayload.handle(context.player()));
             registrar.playToServer(ShipUsePayload.TYPE, ShipUsePayload.CODEC,
@@ -215,6 +234,11 @@ public class RaftSurvival {
             e.accept(ENGINE.get());
             e.accept(FLOATER.get());
             e.accept(OIL.get());
+            e.accept(RUDDER.get());
+            e.accept(MAST.get());
+            e.accept(FUEL_TANK.get());
+            e.accept(BILGE_PUMP.get());
+            e.accept(SEXTANT.get());
             e.accept(PIPE.get());
             e.accept(ANCHOR.get());
             e.accept(ROPE.get());

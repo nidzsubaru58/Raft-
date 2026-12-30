@@ -10,6 +10,8 @@ import net.minecraft.core.NonNullList;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.HasCustomInventoryScreen;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
@@ -52,6 +54,21 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
 
     private static final EntityDataAccessor<Float> HEADING =
             SynchedEntityData.defineId(ShipEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Integer> LEAKS =
+            SynchedEntityData.defineId(ShipEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Float> WATER =
+            SynchedEntityData.defineId(ShipEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Boolean> PUMPING =
+            SynchedEntityData.defineId(ShipEntity.class, EntityDataSerializers.BOOLEAN);
+    static final int MAX_LEAKS = 4;
+    private boolean flooded;      // sinking because of the water aboard
+    private int pumpedUntil;
+    private float draft = Float.NaN;   // height of the ship above the water around it
+    private Set<BlockPos> engines, pumps, tanks, autoPumps;
+    // client only
+    public float rudder, rudderO, pump, pumpO, crank, crankO;
+    private float lastSunk = Float.NaN;
+
     // set when there was no room to disassemble: the ship waits instead of dropping blocks
     private boolean parked;
 
@@ -239,12 +256,13 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
     boolean usable(BlockPos rel) {
         BlockState state = blocks.get(rel);
         return state != null && (state.is(RaftSurvival.WHEEL.get()) || state.getBlock() instanceof AnchorBlock || state.getBlock() instanceof WinchBlock
-                || slots(state) > 0);
+                || state.getBlock() instanceof BilgePumpBlock || slots(state) > 0);
     }
 
     private static int slots(BlockState state) {
         if (state.getBlock() instanceof EngineBlock) return 2;
-        return state.getBlock() instanceof MachineBlock || state.getBlock() instanceof net.minecraft.world.level.block.ChestBlock
+        return state.getBlock() instanceof MachineBlock || state.getBlock() instanceof FuelTankBlock
+                || state.getBlock() instanceof net.minecraft.world.level.block.ChestBlock
                 || state.is(net.minecraft.world.level.block.Blocks.BARREL) ? 27 : 0;
     }
 
@@ -253,7 +271,12 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
         if (!usable(rel) || player.isSpectator()
                 || player.distanceToSqr(toWorld(rel.getX(), rel.getY() + 0.5, rel.getZ())) > 64) return;
         BlockState state = blocks.get(rel);
-        if (state.is(RaftSurvival.WHEEL.get())) {
+        boolean helm = state.is(RaftSurvival.WHEEL.get()), pumpBlock = state.getBlock() instanceof BilgePumpBlock;
+        if ((helm || pumpBlock) && player.getMainHandItem().is(RaftSurvival.HAMMER.get())) {
+            patch(player);
+        } else if (pumpBlock) {
+            pumpByHand(player);
+        } else if (helm) {
             if (sneak) HelmMenu.open(player, null, this);
             else drive(player);
         } else if (state.getBlock() instanceof AnchorBlock || state.getBlock() instanceof WinchBlock) {
@@ -267,6 +290,142 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
         } else {
             openContainer(player, rel, slots(state));
         }
+    }
+
+    public int leaks() { return entityData.get(LEAKS); }
+    public float water() { return entityData.get(WATER); }
+    public boolean pumping() { return entityData.get(PUMPING); }
+    public boolean sinking() { return entityData.get(SINKING); }
+
+    public void setLeaks(int leaks) { entityData.set(LEAKS, Mth.clamp(leaks, 0, MAX_LEAKS)); }
+
+    public void setWater(float value) {
+        float water = Mth.clamp(value, 0, 100);
+        entityData.set(WATER, water);
+        if (water >= 100 && !entityData.get(SINKING)) {
+            flooded = true;
+            entityData.set(SINKING, true);
+        } else if (flooded && water < 70 && damage() < 100) {
+            flooded = false;
+            entityData.set(SINKING, false);
+        }
+    }
+
+    /** Springs a new hole. */
+    void leak() {
+        if (leaks() >= MAX_LEAKS) return;
+        setLeaks(leaks() + 1);
+        level().playSound(null, blockPosition(), SoundEvents.GENERIC_SPLASH, SoundSource.BLOCKS, 1.5F, 0.6F);
+    }
+
+    void patch(Player player) {
+        if (leaks() == 0) {
+            player.displayClientMessage(Component.literal("Tiada bocor"), true);
+            return;
+        }
+        if (!SteeringWheelBlock.takePlank(player)) return;
+        setLeaks(leaks() - 1);
+        level().playSound(null, blockPosition(), SoundEvents.WOOD_PLACE, SoundSource.BLOCKS, 1.0F, 0.8F);
+        player.displayClientMessage(Component.literal("Bocor ditampal, tinggal " + leaks()), true);
+    }
+
+    void pumpByHand(Player player) {
+        setWater(water() - 6);
+        pumpedUntil = tickCount + 12;
+        entityData.set(PUMPING, true);
+        level().playSound(null, blockPosition(), SoundEvents.BUCKET_EMPTY, SoundSource.BLOCKS, 0.8F, 1.3F);
+        player.displayClientMessage(Component.literal("Pam: air " + Math.round(water()) + "%"), true);
+    }
+
+    private Set<BlockPos> all(Class<? extends Block> type) {
+        Set<BlockPos> found = new HashSet<>();
+        blocks.forEach((p, s) -> { if (type.isInstance(s.getBlock())) found.add(p); });
+        return found;
+    }
+
+    /** Pipes and positions never change while the ship is assembled, so look them up once. */
+    private void plumbing() {
+        if (engines != null) return;
+        engines = all(EngineBlock.class);
+        pumps = all(BilgePumpBlock.class);
+        tanks = all(FuelTankBlock.class);
+        autoPumps = Pipes.reach(blocks::get, engines);
+        autoPumps.retainAll(pumps);
+    }
+
+    /** Leaks let water in; pumps piped to a fuelled engine take it out again. */
+    private void flood() {
+        plumbing();
+        float water = water();
+        boolean auto = !autoPumps.isEmpty() && entityData.get(FUELED);
+        float change = 0.015F * leaks() - (auto ? 0.08F * autoPumps.size() : 0);
+        if (change != 0) setWater(water + change);
+        entityData.set(PUMPING, tickCount < pumpedUntil || auto && water > 0);
+        if (tickCount % 100 == 0 && (leaks() > 0 || water() > 25)) {
+            for (Player p : level().getEntitiesOfClass(Player.class, reach())) {
+                p.displayClientMessage(Component.literal("KAPAL BOCOR! Air " + Math.round(water()) + "%, lubang " + leaks()), true);
+            }
+        }
+    }
+
+    /** Keeps the engines filled from the fuel tanks on their pipes. */
+    private void feedEngines() {
+        plumbing();
+        for (BlockPos tankAt : tanks) {
+            CompoundTag tankTag = blockData.get(tankAt);
+            if (tankTag == null) continue;
+            NonNullList<ItemStack> tank = items(tankTag, 27);
+            boolean changed = false;
+            for (BlockPos p : Pipes.reach(blocks::get, List.of(tankAt))) {
+                CompoundTag tag = blockData.get(p);
+                if (tag == null || !(blocks.get(p).getBlock() instanceof EngineBlock)) continue;
+                NonNullList<ItemStack> engine = fuel(tag);
+                if (!Pipes.feed(tank, engine)) continue;
+                store(p, engine);
+                changed = true;
+            }
+            if (changed) store(tankAt, tank);
+        }
+    }
+
+    private NonNullList<ItemStack> items(CompoundTag tag, int size) {
+        NonNullList<ItemStack> items = NonNullList.withSize(size, ItemStack.EMPTY);
+        ContainerHelper.loadAllItems(tag, items, level().registryAccess());
+        return items;
+    }
+
+    private void store(BlockPos rel, NonNullList<ItemStack> items) {
+        CompoundTag tag = blockData.get(rel);
+        tag.remove("Items");
+        ContainerHelper.saveAllItems(tag, items, level().registryAccess());
+        refresh(rel);
+    }
+
+    /** Sinking or full of water, the ship sits lower. */
+    private void settle() {
+        float depth = entityData.get(SINKING) ? 3 : Math.max(0, water() - 50) / 50;
+        entityData.set(TARGET_Y, floatY - depth);
+    }
+
+    /** Rises and falls with the level of the water around the hull. */
+    private void followWater() {
+        double r = radius() + 2;
+        Map<Integer, Integer> seen = new HashMap<>();
+        for (double[] side : new double[][] {{r, 0}, {-r, 0}, {0, r}, {0, -r}}) {
+            BlockPos.MutableBlockPos p = BlockPos.containing(getX() + side[0], getY() + 5, getZ() + side[1]).mutable();
+            if (!level().isLoaded(p)) return;
+            for (int i = 0; i < 10; i++, p.move(Direction.DOWN)) {
+                if (!level().getFluidState(p).is(net.minecraft.tags.FluidTags.WATER)) continue;
+                if (i > 0) seen.merge(p.getY() + 1, 1, Integer::sum);
+                break;
+            }
+        }
+        // three sides must agree, so a waterfall or a pond on a shore is ignored
+        seen.forEach((surface, sides) -> {
+            if (sides < 3) return;
+            if (Float.isNaN(draft)) draft = floatY - surface;
+            else floatY = surface + draft;
+        });
     }
 
     private void openContainer(Player player, BlockPos rel, int size) {
@@ -308,6 +467,7 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
     private void idle() {
         if (!entityData.get(SINKING) && airborne() && fits(position().add(0, -0.1, 0), getYRot())) {
             floatY = (float) getY() - 0.1F;
+            draft = Float.NaN;
             entityData.set(TARGET_Y, floatY);
             setPos(getX(), floatY, getZ());
             return;
@@ -354,6 +514,9 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
         builder.define(DAMAGE, 0F);
         builder.define(HEAT, 0F);
         builder.define(OVERHEATED, false);
+        builder.define(LEAKS, 0);
+        builder.define(WATER, 0F);
+        builder.define(PUMPING, false);
     }
 
     public void setFloating(float surfaceY, boolean sinking) {
@@ -486,6 +649,28 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
         return sails;
     }
 
+    private int mastSails = -1, rudders = -1;
+
+    /** Sails fixed to a mast, up to four. */
+    int mastSails() {
+        if (mastSails < 0) {
+            mastSails = (int) Math.min(4, blocks.entrySet().stream()
+                    .filter(e -> e.getValue().is(RaftSurvival.SAIL.get()) && java.util.Arrays.stream(Direction.values())
+                            .anyMatch(d -> {
+                                BlockState next = blocks.get(e.getKey().relative(d));
+                                return next != null && next.getBlock() instanceof MastBlock;
+                            }))
+                    .count());
+        }
+        return mastSails;
+    }
+
+    /** Degrees per tick at the wheel: rudders add to the base rate. */
+    float turnRate() {
+        if (rudders < 0) rudders = Math.min(3, all(RudderBlock.class).size());
+        return 1.5F + 0.5F * rudders;
+    }
+
     private void updateHeat(boolean throttle) {
         float heat = heat();
         if (throttle && entityData.get(FUELED) && !overheated()) heat += heatRate;
@@ -525,6 +710,8 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
         float storm = level().getThunderLevel(1.0F);
         if (storm < 0.2F) return;
         setDamage(damage() + 0.01F * storm / toughness());
+        // about one new hole every two or three minutes of hard storm
+        if (storm > 0.5F && random.nextInt(Math.round(2400 * toughness())) == 0) leak();
         double wind = level().getGameTime() * 0.0005;
         Vec3 next = position().add(Math.cos(wind) * 0.03 * storm, 0, Math.sin(wind) * 0.03 * storm);
         float yaw = getYRot() + (float) Math.sin(level().getGameTime() * 0.05) * 0.5F * storm;
@@ -598,7 +785,18 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
             if (lerpSteps > 0) lerpPositionAndRotationStep(lerpSteps--, lerpX, lerpY, lerpZ, heading, 0);
             else setYRot(heading);
             animate();
+            effects();
         } else {
+            if (tickCount % 20 == 1) {
+                feedEngines();
+                followWater();
+            }
+            flood();
+            settle();
+            if (isAnchored() && tickCount % 70 == 35) {
+                level().playSound(null, blockPosition(), SoundEvents.CHAIN_STEP, SoundSource.BLOCKS, 0.6F, 0.5F);
+                level().playSound(null, blockPosition(), SoundEvents.BOAT_PADDLE_WATER, SoundSource.BLOCKS, 0.7F, 0.6F);
+            }
             Player driver = driver();
             if (driver != null) {
                 parked = false;
@@ -648,6 +846,52 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
         pitch += (lift - pitch) * 0.08F;
         lastSpeed = moving;
         if (dx * dx + dz * dz > 0.001) wake();
+        rudderO = rudder;
+        rudder += (Mth.clamp(turn * 15, -35, 35) - rudder) * 0.2F;
+        pumpO = pump;
+        pump += pumping() ? 0.45F : 0;
+        // the winch winds as far as the anchor chain has moved
+        crankO = crank;
+        float sunk = 0;
+        for (Hoist hoist : hoists.values()) sunk += hoist.depth();
+        if (!Float.isNaN(lastSunk)) crank += (sunk - lastSunk) * 120;
+        lastSunk = sunk;
+    }
+
+    /** Exhaust from running engines, spray off the propellers, water in a leaking hull. */
+    private void effects() {
+        if (tickCount % 3 != 0) return;
+        plumbing();
+        boolean running = entityData.get(BOOST) > 0 || entityData.get(FUELED) && driver() != null;
+        if (running) {
+            for (BlockPos rel : engines) {
+                Vec3 at = toWorld(rel.getX(), rel.getY() + 1.05, rel.getZ());
+                level().addParticle(overheated() ? ParticleTypes.LARGE_SMOKE : ParticleTypes.CAMPFIRE_COSY_SMOKE,
+                        at.x, at.y, at.z, 0, 0.04, 0);
+            }
+            if (tickCount % 30 == 0) {
+                level().playLocalSound(getX(), getY(), getZ(), SoundEvents.MINECART_RIDING, SoundSource.BLOCKS, 0.15F, 0.6F, false);
+            }
+        }
+        if (hudSpeed > 0.5F) {
+            for (BlockPos rel : blocks.keySet()) {
+                if (!(blocks.get(rel).getBlock() instanceof PropellerBlock) || !spins(rel)) continue;
+                Vec3 at = toWorld(rel.getX(), rel.getY() + 0.5, rel.getZ());
+                for (int i = 0; i < 3; i++) {
+                    level().addParticle(ParticleTypes.SPLASH, at.x + random.nextDouble() - 0.5,
+                            Math.max(at.y, Ships.WATER_LINE), at.z + random.nextDouble() - 0.5, 0, 0.1, 0);
+                    level().addParticle(ParticleTypes.BUBBLE, at.x, at.y, at.z, 0, 0.02, 0);
+                }
+            }
+        }
+        for (int i = 0; i < leaks(); i++) {
+            Vec3 at = toWorld(random.nextInt(3) - 1, 1.05, random.nextInt(3) - 1);
+            level().addParticle(ParticleTypes.SPLASH, at.x, at.y, at.z, 0, 0.1, 0);
+        }
+        // waves slapping the hull in a storm
+        if (tickCount % 45 == 0 && level().getThunderLevel(1) > 0.3F) {
+            level().playLocalSound(getX(), getY(), getZ(), SoundEvents.GENERIC_SPLASH, SoundSource.WEATHER, 0.7F, 0.5F, false);
+        }
     }
 
     private void wake() {
@@ -665,6 +909,7 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
         // a ship built or carried above the water falls onto it
         if (!entityData.get(SINKING) && airborne() && fits(position().add(0, -0.1, 0), getYRot())) {
             floatY = (float) getY() - 0.1F;
+            draft = Float.NaN;
             entityData.set(TARGET_Y, floatY);
             setPos(getX(), floatY, getZ());
             return;
@@ -683,15 +928,19 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
         drift();
         updateHeat(driver.zza > 0.5F);
         boolean powered = entityData.get(FUELED) && !overheated();
-        double max = Math.min((powered ? 0.25 + entityData.get(BOOST) : 0.1) + 0.03 * sails(), 0.7);
+        double max = Math.min((powered ? 0.25 + entityData.get(BOOST) : 0.1) + 0.03 * sails() + 0.02 * mastSails(), 0.7);
         double target = Mth.clamp(driver.zza, -0.4F, 1.0F) * max;
         speed += Mth.clamp(target - speed, -0.012, 0.012);
-        float yaw = getYRot() - Math.signum(driver.xxa) * 1.5F;
+        float yaw = getYRot() - Math.signum(driver.xxa) * turnRate();
         Vec3 next = position().add(Vec3.directionFromRotation(0, yaw).scale(speed));
         if (yaw == getYRot() && speed == 0) return;
         if (!fits(next, yaw)) {
             // ramming something hurts the hull
-            if (Math.abs(speed) > 0.15) setDamage(damage() + (float) Math.abs(speed) * 40 / toughness());
+            if (Math.abs(speed) > 0.15) {
+                setDamage(damage() + (float) Math.abs(speed) * 40 / toughness());
+                leak();
+                level().playSound(null, blockPosition(), SoundEvents.ANVIL_LAND, SoundSource.BLOCKS, 0.5F, 0.5F);
+            }
             speed = 0;
             return;
         }
@@ -718,6 +967,7 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
             lastPos = position();
             return;
         }
+        plumbing();
         List<BlockPos> running = new ArrayList<>();
         for (Map.Entry<BlockPos, BlockState> e : blocks.entrySet()) {
             if (!(e.getValue().getBlock() instanceof EngineBlock) || !blockData.containsKey(e.getKey())) continue;
@@ -749,6 +999,18 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
             coal += tank.get(1).getCount();
             range += Math.min(tank.get(0).getCount(), tank.get(1).getCount()) * (double) engine(e.getKey()).range;
         }
+        int tankOil = 0, tankCoal = 0, best = 0;
+        for (BlockPos p : engines) best = Math.max(best, engine(p).range);
+        for (BlockPos p : tanks) {
+            if (!blockData.containsKey(p)) continue;
+            for (ItemStack stack : items(blockData.get(p), 27)) {
+                if (EngineMenu.isOil(stack)) tankOil += stack.getCount();
+                else if (EngineMenu.isCoal(stack)) tankCoal += stack.getCount();
+            }
+        }
+        oil += tankOil;
+        coal += tankCoal;
+        range += Math.min(tankOil, tankCoal) * (double) best;
         entityData.set(OIL, oil);
         entityData.set(COAL, coal);
         entityData.set(RANGE, (int) Math.max(0, range - travelled));
@@ -802,6 +1064,8 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
             BlockState state = blocks.get(rel).rotate(level(), to, rotation);
             if (state.is(RaftSurvival.WHEEL.get())) {
                 state = state.setValue(SteeringWheelBlock.DAMAGE, Mth.clamp(Mth.ceil(damage() / 10), 0, 10));
+                state = state.setValue(SteeringWheelBlock.LEAKS, leaks());
+                state = state.setValue(SteeringWheelBlock.WATER, water() >= 100 ? 4 : Mth.clamp(Mth.ceil(water() / 25), 0, 3));
                 state = state.setValue(SteeringWheelBlock.SUNK, Mth.clamp(Math.round(floatY - origin.getY()), 0, 3));
             }
             if (state.getBlock() instanceof AnchorBlock && state.getValue(AnchorBlock.TIED)) {
@@ -887,6 +1151,10 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
         tag.putFloat("damage", damage());
         tag.putFloat("heat", heat());
         tag.putBoolean("sinking", entityData.get(SINKING));
+        tag.putInt("leaks", leaks());
+        tag.putFloat("water", water());
+        tag.putBoolean("flooded", flooded);
+        if (!Float.isNaN(draft)) tag.putFloat("draft", draft);
     }
 
     @Override
@@ -898,6 +1166,10 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
         entityData.set(HEAT, tag.getFloat("heat"));
         entityData.set(CREW, tag.getCompound("crew"));
         setFloating(tag.getFloat("floatY"), tag.getBoolean("sinking"));
+        entityData.set(LEAKS, tag.getInt("leaks"));
+        entityData.set(WATER, tag.getFloat("water"));
+        flooded = tag.getBoolean("flooded");
+        draft = tag.contains("draft") ? tag.getFloat("draft") : Float.NaN;
     }
 
     // compact format so that very large ships still fit in one packet

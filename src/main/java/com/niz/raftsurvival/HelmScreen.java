@@ -74,7 +74,7 @@ public class HelmScreen extends AbstractContainerScreen<HelmMenu> {
                 blocks == 0 ? "Blok: terlalu besar / kena daratan" : "Blok: " + blocks + "/30000",
                 "Floater: " + menu.floaters() + "/" + Ships.floatersNeeded(blocks),
                 "Oil: " + menu.oil() + "  Coal: " + menu.coal() + "  Prop: " + menu.propellers(),
-                (menu.sailing() ? "Berlayar" : "Berlabuh") + "  Hull: " + menu.hull() + "%"
+                (menu.sailing() ? "Berlayar" : "Berlabuh") + "  Hull: " + menu.hull() + "%" + (menu.leaks() > 0 ? "  Bocor: " + menu.leaks() : "")
         };
         for (int i = 0; i < lines.length; i++) g.drawString(font, lines[i], 12, 20 + i * 13, 0xF0E6D2, false);
     }

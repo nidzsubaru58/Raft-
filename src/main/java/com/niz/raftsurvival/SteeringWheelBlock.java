@@ -24,7 +24,8 @@ import net.minecraft.world.phys.BlockHitResult;
 public class SteeringWheelBlock extends Block {
     public SteeringWheelBlock(Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.SOUTH).setValue(SUNK, 0).setValue(DAMAGE, 0));
+        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.SOUTH).setValue(SUNK, 0).setValue(DAMAGE, 0)
+                .setValue(LEAKS, 0).setValue(WATER, 0));
     }
 
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
@@ -33,9 +34,13 @@ public class SteeringWheelBlock extends Block {
     // how far an overloaded ship has sunk, so it can rise again
     public static final IntegerProperty SUNK = IntegerProperty.create("sunk", 0, 3);
 
+    public static final IntegerProperty LEAKS = IntegerProperty.create("leaks", 0, 4);
+    // flood water aboard, in quarters
+    public static final IntegerProperty WATER = IntegerProperty.create("water", 0, 4);
+
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING, SUNK, DAMAGE);
+        builder.add(FACING, SUNK, DAMAGE, LEAKS, WATER);
     }
 
     @Override
@@ -56,13 +61,27 @@ public class SteeringWheelBlock extends Block {
         return ItemInteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    /** One hit repairs 10% and costs one plank. */
+    /** One hit patches a leak, or repairs 10%, and costs one plank. */
     static void repair(Level level, BlockPos pos, BlockState state, Player player) {
         int damage = state.getValue(DAMAGE);
-        if (damage == 0) {
+        int leaks = state.getValue(LEAKS), water = state.getValue(WATER);
+        if (damage == 0 && leaks == 0 && water == 0) {
             player.displayClientMessage(Component.literal("Hull masih elok"), true);
             return;
         }
+        if (!takePlank(player)) return;
+        if (leaks > 0 || water > 0) {
+            // on the slip the water is bailed out along with the patching
+            level.setBlockAndUpdate(pos, state.setValue(LEAKS, Math.max(0, leaks - 1)).setValue(WATER, 0));
+            player.displayClientMessage(Component.literal("Bocor ditampal, tinggal " + Math.max(0, leaks - 1)), true);
+            return;
+        }
+        level.setBlockAndUpdate(pos, state.setValue(DAMAGE, damage - 1));
+        player.displayClientMessage(Component.literal("Hull: " + (100 - (damage - 1) * 10) + "%"), true);
+    }
+
+    /** Takes the plank for one repair, if there is one. */
+    static boolean takePlank(Player player) {
         if (!player.getAbilities().instabuild) {
             int slot = -1;
             for (int i = 0; i < player.getInventory().getContainerSize() && slot < 0; i++) {
@@ -70,12 +89,11 @@ public class SteeringWheelBlock extends Block {
             }
             if (slot < 0) {
                 player.displayClientMessage(Component.literal("Perlu papan untuk repair"), true);
-                return;
+                return false;
             }
             player.getInventory().getItem(slot).shrink(1);
         }
-        level.setBlockAndUpdate(pos, state.setValue(DAMAGE, damage - 1));
-        player.displayClientMessage(Component.literal("Hull: " + (100 - (damage - 1) * 10) + "%"), true);
+        return true;
     }
 
     @Override

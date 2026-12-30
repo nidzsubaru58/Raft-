@@ -1,5 +1,6 @@
 package com.niz.raftsurvival;
 
+import java.util.List;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.neoforged.bus.api.IEventBus;
@@ -52,6 +53,8 @@ public class ClientCamera {
         modBus.addListener((ModelEvent.RegisterAdditional e) -> {
             e.register(ShipRenderer.BASE);
             e.register(ShipRenderer.SPIN);
+            List.of(ShipRenderer.RUDDER, ShipRenderer.WINCH, ShipRenderer.DRUM, ShipRenderer.CRANK,
+                    ShipRenderer.PUMP, ShipRenderer.HANDLE).forEach(e::register);
             ShipRenderer.HUBS.forEach(e::register);
             ShipRenderer.BLADES.forEach(e::register);
         });

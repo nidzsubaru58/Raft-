@@ -29,18 +29,22 @@ public class ShipRenderer extends EntityRenderer<ShipEntity> {
         float pitch = Mth.lerp(partialTick, ship.pitchO, ship.pitch);
         double now = ship.level().getGameTime() + partialTick;
         float storm = ship.level().getThunderLevel(partialTick);
+        float sea = Math.max(storm, ship.level().getRainLevel(partialTick) * 0.35F);
         double radius = ship.radius();
         var forward = net.minecraft.world.phys.Vec3.directionFromRotation(0, yaw).scale(radius);
         double x = Mth.lerp(partialTick, ship.xo, ship.getX()), z = Mth.lerp(partialTick, ship.zo, ship.getZ());
-        double bow = Waves.height(x + forward.x, z + forward.z, now, storm);
-        double stern = Waves.height(x - forward.x, z - forward.z, now, storm);
-        double left = Waves.height(x + forward.z, z - forward.x, now, storm);
-        double right = Waves.height(x - forward.z, z + forward.x, now, storm);
+        double bow = Waves.height(x + forward.x, z + forward.z, now, sea);
+        double stern = Waves.height(x - forward.x, z - forward.z, now, sea);
+        double left = Waves.height(x + forward.z, z - forward.x, now, sea);
+        double right = Waves.height(x - forward.z, z + forward.x, now, sea);
         double damp = 1.0 / (1.0 + ship.blocks().size() / 600.0);
         pose.translate(0, (bow + stern + left + right) / 4 * damp, 0);
         pose.mulPose(Axis.YP.rotationDegrees(-yaw));
         pose.mulPose(Axis.XP.rotationDegrees((float) (-Math.toDegrees(Math.atan2(bow - stern, 2 * radius)) * damp) - pitch));
         pose.mulPose(Axis.ZP.rotationDegrees((float) (Math.toDegrees(Math.atan2(left - right, 2 * radius)) * damp) + roll));
+        // shudder in a storm, and list to one side as water gets in
+        pose.mulPose(Axis.ZP.rotationDegrees((float) (Math.sin(now * 1.7) * 0.9 * storm * damp) + ship.water() * 0.06F));
+        pose.mulPose(Axis.XP.rotationDegrees((float) (Math.sin(now * 1.3) * 0.6 * storm * damp)));
         pose.mulPose(Axis.YP.rotationDegrees(yaw));
         pose.mulPose(Axis.YP.rotationDegrees(ship.baseYaw() - yaw));
         var dispatcher = net.minecraft.client.Minecraft.getInstance().getBlockRenderer();
@@ -58,6 +62,12 @@ public class ShipRenderer extends EntityRenderer<ShipEntity> {
                         state.getValue(AnchorBlock.TIED) && ship.isAnchored(),
                         Hoist.floor(ship.level(), at.x, at.y, at.z), (float) now);
                 AnchorRenderer.draw(state, sunk, pose, buffer, light);
+            } else if (state.getBlock() instanceof RudderBlock) {
+                rudder(ship, state, partialTick, pose, buffer, light);
+            } else if (state.getBlock() instanceof WinchBlock) {
+                winch(ship, state, partialTick, pose, buffer, light);
+            } else if (state.getBlock() instanceof BilgePumpBlock) {
+                bilgePump(ship, state, partialTick, pose, buffer, light);
             } else {
                 dispatcher.renderSingleBlock(state, pose, buffer, light, OverlayTexture.NO_OVERLAY, ModelData.EMPTY, null);
             }
@@ -103,6 +113,51 @@ public class ShipRenderer extends EntityRenderer<ShipEntity> {
         pose.mulPose(Axis.ZP.rotationDegrees(Mth.lerp(partialTick, ship.bladesO, ship.blades)));
         pose.translate(-0.5, -0.5, -0.5);
         draw(BLADES.get(size), state, pose, buffer, light);
+    }
+
+    public static final ModelResourceLocation RUDDER = part("block/rudder");
+    public static final ModelResourceLocation WINCH = part("block/winch_frame");
+    public static final ModelResourceLocation DRUM = part("block/winch_drum");
+    public static final ModelResourceLocation CRANK = part("block/winch_crank");
+    public static final ModelResourceLocation PUMP = part("block/bilge_pump");
+    public static final ModelResourceLocation HANDLE = part("block/bilge_pump_handle");
+
+    /** Turns the pose so that the model's south matches the block's facing. */
+    private static void face(net.minecraft.core.Direction facing, PoseStack pose) {
+        pose.translate(0.5, 0, 0.5);
+        pose.mulPose(Axis.YP.rotationDegrees(-facing.toYRot()));
+        pose.translate(-0.5, 0, -0.5);
+    }
+
+    private void rudder(ShipEntity ship, BlockState state, float partialTick, PoseStack pose,
+                        MultiBufferSource buffer, int light) {
+        face(state.getValue(RudderBlock.FACING), pose);
+        // hinged where it meets the hull
+        pose.translate(0.5, 0, 0);
+        pose.mulPose(Axis.YP.rotationDegrees(Mth.lerp(partialTick, ship.rudderO, ship.rudder)));
+        pose.translate(-0.5, 0, 0);
+        draw(RUDDER, state, pose, buffer, light);
+    }
+
+    private void winch(ShipEntity ship, BlockState state, float partialTick, PoseStack pose,
+                       MultiBufferSource buffer, int light) {
+        face(state.getValue(WinchBlock.FACING), pose);
+        draw(WINCH, state, pose, buffer, light);
+        pose.translate(0, 0.5625, 0.5);
+        pose.mulPose(Axis.XP.rotationDegrees(Mth.lerp(partialTick, ship.crankO, ship.crank)));
+        pose.translate(0, -0.5625, -0.5);
+        draw(DRUM, state, pose, buffer, light);
+        if (state.getValue(WinchBlock.CRANK)) draw(CRANK, state, pose, buffer, light);
+    }
+
+    private void bilgePump(ShipEntity ship, BlockState state, float partialTick, PoseStack pose,
+                           MultiBufferSource buffer, int light) {
+        face(state.getValue(BilgePumpBlock.FACING), pose);
+        draw(PUMP, state, pose, buffer, light);
+        pose.translate(0.5, 0.875, 0.5);
+        pose.mulPose(Axis.XP.rotationDegrees((float) Math.sin(Mth.lerp(partialTick, ship.pumpO, ship.pump)) * 20));
+        pose.translate(-0.5, -0.875, -0.5);
+        draw(HANDLE, state, pose, buffer, light);
     }
 
     private void draw(ModelResourceLocation id, BlockState state, PoseStack pose, MultiBufferSource buffer, int light) {

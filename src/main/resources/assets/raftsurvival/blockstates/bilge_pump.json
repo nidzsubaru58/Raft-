@@ -1,0 +1,76 @@
+{
+ "multipart": [
+  {
+   "when": {
+    "facing": "south"
+   },
+   "apply": {
+    "model": "raftsurvival:block/bilge_pump",
+    "y": 0
+   }
+  },
+  {
+   "when": {
+    "facing": "south"
+   },
+   "apply": {
+    "model": "raftsurvival:block/bilge_pump_handle",
+    "y": 0
+   }
+  },
+  {
+   "when": {
+    "facing": "west"
+   },
+   "apply": {
+    "model": "raftsurvival:block/bilge_pump",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "west"
+   },
+   "apply": {
+    "model": "raftsurvival:block/bilge_pump_handle",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "north"
+   },
+   "apply": {
+    "model": "raftsurvival:block/bilge_pump",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "north"
+   },
+   "apply": {
+    "model": "raftsurvival:block/bilge_pump_handle",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "east"
+   },
+   "apply": {
+    "model": "raftsurvival:block/bilge_pump",
+    "y": 270
+   }
+  },
+  {
+   "when": {
+    "facing": "east"
+   },
+   "apply": {
+    "model": "raftsurvival:block/bilge_pump_handle",
+    "y": 270
+   }
+  }
+ ]
+}

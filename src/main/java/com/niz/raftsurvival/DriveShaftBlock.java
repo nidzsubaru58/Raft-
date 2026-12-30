@@ -12,7 +12,7 @@ import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 
-/** Carries engine power to propellers. */
+/** Carries engine power to propellers and pumps, and fuel from tanks to engines. */
 public class DriveShaftBlock extends PipeBlock {
     public static final MapCodec<DriveShaftBlock> CODEC = simpleCodec(DriveShaftBlock::new);
 
@@ -32,7 +32,8 @@ public class DriveShaftBlock extends PipeBlock {
     }
 
     static boolean connects(BlockState other, Direction towards) {
-        if (other.getBlock() instanceof DriveShaftBlock || other.getBlock() instanceof EngineBlock) return true;
+        if (other.getBlock() instanceof DriveShaftBlock || other.getBlock() instanceof EngineBlock
+                || other.getBlock() instanceof FuelTankBlock || other.getBlock() instanceof BilgePumpBlock) return true;
         return other.getBlock() instanceof PropellerBlock && other.getValue(PropellerBlock.FACING) == towards;
     }
 

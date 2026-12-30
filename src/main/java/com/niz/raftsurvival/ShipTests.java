@@ -279,7 +279,7 @@ public class ShipTests {
     @GameTest(template = "empty", timeoutTicks = 100)
     public static void everyRecipeLoads(GameTestHelper helper) {
         var recipes = helper.getLevel().getRecipeManager();
-        for (String name : new String[] {"acacia_ship_railing", "anchor", "birch_ship_railing", "cargo_crate", "copper_coil", "crank", "driftwood_planks", "drying_rack", "engine", "engine_mk2", "engine_mk3", "fishing_net", "floater", "generator", "grappling_hook", "grill", "iron_hull", "oak_ship_railing", "oil", "pipe", "plant_fiber_kelp", "plant_fiber_seagrass", "propeller_huge", "propeller_huge_plus", "propeller_large", "propeller_medium", "propeller_small", "rain_collector", "reinforced_planks", "repair_hammer", "rope", "rope_fiber", "sail", "ship_window", "spruce_ship_railing", "steering_wheel", "water_purifier", "winch"}) {
+        for (String name : new String[] {"acacia_ship_railing", "anchor", "birch_ship_railing", "cargo_crate", "copper_coil", "crank", "driftwood_planks", "drying_rack", "engine", "engine_mk2", "engine_mk3", "fishing_net", "floater", "generator", "grappling_hook", "grill", "iron_hull", "oak_ship_railing", "oil", "pipe", "plant_fiber_kelp", "plant_fiber_seagrass", "propeller_huge", "propeller_huge_plus", "propeller_large", "propeller_medium", "propeller_small", "rain_collector", "reinforced_planks", "repair_hammer", "rope", "rope_fiber", "sail", "ship_window", "spruce_ship_railing", "steering_wheel", "water_purifier", "winch", "rudder", "mast", "fuel_tank", "bilge_pump", "sextant"}) {
             helper.assertTrue(recipes.byKey(ResourceLocation.fromNamespaceAndPath(RaftSurvival.MODID, name)).isPresent(),
                     "recipe did not load: " + name);
         }
@@ -327,5 +327,91 @@ public class ShipTests {
             helper.assertTrue(joined.getValue(net.minecraft.world.level.block.FenceBlock.WEST), "railings do not join");
             helper.succeed();
         });
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void tankFeedsEnginesThroughPipes(GameTestHelper helper) {
+        BlockPos tankAt = new BlockPos(2, 2, 2), pipeAt = tankAt.east(), engineAt = pipeAt.east();
+        helper.setBlock(tankAt, RaftSurvival.FUEL_TANK.get());
+        helper.setBlock(pipeAt, RaftSurvival.PIPE.get());
+        helper.setBlock(engineAt, RaftSurvival.ENGINE.get());
+        FuelTankBlockEntity tank = (FuelTankBlockEntity) helper.getBlockEntity(tankAt);
+        tank.setItem(0, new ItemStack(RaftSurvival.OIL.get(), 20));
+        tank.setItem(1, new ItemStack(Items.COAL, 5));
+        tank.feed();
+        EngineBlockEntity engine = (EngineBlockEntity) helper.getBlockEntity(engineAt);
+        helper.assertTrue(engine.getItem(0).getCount() == 8, "oil not fed: " + engine.getItem(0));
+        helper.assertTrue(engine.getItem(1).getCount() == 5, "coal not fed: " + engine.getItem(1));
+        helper.assertTrue(tank.getItem(0).getCount() == 12, "tank kept its oil: " + tank.getItem(0));
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void shipTankFillsEngine(GameTestHelper helper) {
+        helper.setBlock(WHEEL.offset(-1, 0, 1), RaftSurvival.ENGINE.get());
+        helper.setBlock(WHEEL.offset(-1, 0, 0), RaftSurvival.FUEL_TANK.get());
+        FuelTankBlockEntity tank = (FuelTankBlockEntity) helper.getBlockEntity(WHEEL.offset(-1, 0, 0));
+        tank.setItem(0, new ItemStack(RaftSurvival.OIL.get(), 10));
+        tank.setItem(1, new ItemStack(Items.COAL, 10));
+        Player player = assemble(helper);
+        ship(helper).drive(player);
+        helper.runAfterDelay(35, () -> {
+            ShipEntity ship = ship(helper);
+            helper.assertTrue(ship.oil() == 10 && ship.coal() == 10, "fuel lost: " + ship.oil() + "/" + ship.coal());
+            helper.assertTrue(ship.range() == 400, "range with tank was " + ship.range());
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void leakFloodsAndIsKept(GameTestHelper helper) {
+        helper.setBlock(WHEEL.offset(-1, 0, 0), RaftSurvival.BILGE_PUMP.get());
+        Player player = assemble(helper);
+        ship(helper).leak();
+        helper.runAfterDelay(20, () -> {
+            ShipEntity ship = ship(helper);
+            float water = ship.water();
+            helper.assertTrue(water > 0, "leak let no water in");
+            ship.pumpByHand(player);
+            helper.assertTrue(ship.water() < water, "pump did nothing");
+            ship.setWater(100);
+            helper.assertTrue(ship.sinking(), "full ship did not sink");
+            ship.setWater(40);
+            helper.assertTrue(!ship.sinking(), "pumped ship stayed sunk");
+            ship.disassemble();
+            for (BlockPos p : BlockPos.betweenClosed(WHEEL.offset(-4, -2, -4), WHEEL.offset(4, 3, 4))) {
+                var state = helper.getBlockState(p);
+                if (!state.is(RaftSurvival.WHEEL.get())) continue;
+                helper.assertTrue(state.getValue(SteeringWheelBlock.LEAKS) == 1, "leak not saved");
+                helper.assertTrue(state.getValue(SteeringWheelBlock.WATER) == 2, "water not saved");
+                SteeringWheelBlock.repair(helper.getLevel(), helper.absolutePos(p), state, player);
+                helper.assertTrue(helper.getBlockState(p).getValue(SteeringWheelBlock.LEAKS) == 0, "leak not patched");
+                helper.succeed();
+                return;
+            }
+            helper.fail("wheel not found");
+        });
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void rudderAndMastHelp(GameTestHelper helper) {
+        helper.setBlock(WHEEL.offset(-1, 0, 0), RaftSurvival.RUDDER.get());
+        helper.setBlock(WHEEL.offset(0, 0, -1), RaftSurvival.MAST.get());
+        helper.setBlock(WHEEL.offset(1, 0, -1), RaftSurvival.SAIL.get());
+        assemble(helper);
+        ShipEntity ship = ship(helper);
+        helper.assertTrue(ship.turnRate() == 2.0F, "rudder did nothing: " + ship.turnRate());
+        helper.assertTrue(ship.mastSails() == 1, "sail on mast not counted");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void navigationTagsExist(GameTestHelper helper) {
+        var registry = helper.getLevel().registryAccess().registryOrThrow(Registries.STRUCTURE);
+        for (var tag : java.util.List.of(Nav.ISLANDS, Nav.WRECKS)) {
+            helper.assertTrue(registry.getTag(tag).map(set -> set.size() > 0).orElse(false), "empty tag " + tag.location());
+        }
+        helper.assertTrue(Nav.point(Nav.bearing(1, 0)).equals("Timur"), "east is wrong");
+        helper.succeed();
     }
 }

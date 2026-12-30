@@ -35,6 +35,8 @@ public class Ships {
         int iron = (int) blocks.stream().filter(p -> level.getBlockState(p).is(RaftSurvival.IRON_HULL.get())).count();
         int weight = blocks.size() + 2 * iron;
         int damage = level.getBlockState(wheel).getValue(SteeringWheelBlock.DAMAGE);
+        int water = level.getBlockState(wheel).getValue(SteeringWheelBlock.WATER);
+        int leaks = level.getBlockState(wheel).getValue(SteeringWheelBlock.LEAKS);
         boolean sinking = floaters < floatersNeeded(weight) || damage >= 10;
         int sunk = level.getBlockState(wheel).getValue(SteeringWheelBlock.SUNK);
 
@@ -61,6 +63,8 @@ public class Ships {
         }
         ship.setFloating(wheel.getY() + sunk, sinking);
         ship.setDamage(damage * 10);
+        ship.setLeaks(leaks);
+        ship.setWater(water * 25);
         ship.setAnchored(states.values().stream().anyMatch(s -> s.getBlock() instanceof AnchorBlock
                 && s.getValue(AnchorBlock.TIED) && s.getValue(AnchorBlock.DROPPED)));
         level.addFreshEntity(ship);

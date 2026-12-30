@@ -43,5 +43,10 @@
  "block.raftsurvival.oak_ship_railing": "Oak Ship Railing",
  "block.raftsurvival.spruce_ship_railing": "Spruce Ship Railing",
  "block.raftsurvival.birch_ship_railing": "Birch Ship Railing",
- "block.raftsurvival.acacia_ship_railing": "Acacia Ship Railing"
+ "block.raftsurvival.acacia_ship_railing": "Acacia Ship Railing",
+ "block.raftsurvival.rudder": "Rudder",
+ "block.raftsurvival.mast": "Mast",
+ "block.raftsurvival.fuel_tank": "Fuel Tank",
+ "block.raftsurvival.bilge_pump": "Bilge Pump",
+ "item.raftsurvival.sextant": "Sextant"
 }

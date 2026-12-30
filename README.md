@@ -15,5 +15,10 @@ Ocean survival and ship building mod for Minecraft 1.21.1 (NeoForge 21.1.x).
 - Raft World ada bar air: minum Fresh Water (+8) atau Water Bottle (+3). Tide Flask ialah ganjaran jarang dari ruins.
 - Masa berlayar ada dashboard: speed, hull, panas, fuel, baki jarak, kompas dan arah rumah. Tekan R untuk anchor.
 
+- Rudder: letak di belakang kapal, belok lebih laju (maksimum 3). Mast: Sail yang melekat pada Mast beri laju tambahan.
+- Fuel Tank: isi Oil dan Coal; sambung guna Drive Pipe, engine diisi sendiri.
+- Bocor: berlaku bila melanggar atau ribut. Klik setir / Bilge Pump dengan Repair Hammer untuk tampal. Klik Bilge Pump untuk pam; kalau disambung paip ke engine yang ada fuel, pam sendiri. Air 100% = tenggelam.
+- Sextant (klik kanan): posisi, pulau dan kapal karam terdekat. Spyglass: nampak pulau / wreck di arah pandangan. Compass dipegang: jalur kompas.
+
 ## Build
 GitHub Actions menjalankan `gradle build` dan `gradle runGameTestServer`.
