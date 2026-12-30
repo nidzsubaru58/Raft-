@@ -171,4 +171,17 @@ public class ShipTests {
         helper.assertTrue(!player.isPassenger(), "a ship touching land was assembled");
         helper.succeed();
     }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void netOnDeckReachesWater(GameTestHelper helper) {
+        BlockPos deck = new BlockPos(4, 2, 4);
+        helper.setBlock(deck.below(), Blocks.STONE);
+        helper.setBlock(deck, Blocks.OAK_PLANKS);
+        helper.setBlock(deck.east(), Blocks.WATER);
+        helper.setBlock(deck.above(), RaftSurvival.MACHINES.get(MachineKind.FISHING_NET.ordinal()).get());
+        MachineBlockEntity net = (MachineBlockEntity) helper.getBlockEntity(deck.above());
+        net.work();
+        helper.assertTrue(!net.isEmpty(), "net on deck caught nothing");
+        helper.succeed();
+    }
 }

@@ -1,6 +1,10 @@
 package com.niz.raftsurvival;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -23,6 +27,19 @@ public class MachineBlock extends Block implements EntityBlock {
     }
 
     @Override
+    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        int height = switch (kind) {
+            case FISHING_NET -> 5;
+            case RAIN_COLLECTOR -> 10;
+            case WATER_PURIFIER -> 15;
+            case DRYING_RACK -> 15;
+            case CARGO_CRATE -> 16;
+            case GENERATOR -> 13;
+        };
+        return Block.box(0, 0, 0, 16, height, 16);
+    }
+
+    @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new MachineBlockEntity(pos, state);
     }
@@ -37,6 +54,7 @@ public class MachineBlock extends Block implements EntityBlock {
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof MachineBlockEntity machine) {
             player.openMenu(machine);
+            player.displayClientMessage(Component.literal(machine.status()), true);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }

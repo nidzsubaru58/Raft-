@@ -5,6 +5,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -43,12 +46,10 @@ public class MachineBlockEntity extends BaseContainerBlockEntity {
     void work() {
         switch (kind()) {
             case FISHING_NET -> {
-                for (Direction d : Direction.values()) {
-                    if (d != Direction.UP && level.getFluidState(worldPosition.relative(d)).is(FluidTags.WATER)) {
-                        insert(items, catchFrom(level.random));
-                        setChanged();
-                        break;
-                    }
+                if (nearWater()) {
+                    insert(items, catchFrom(level.random));
+                    setChanged();
+                    effect(ParticleTypes.SPLASH);
                 }
             }
             case RAIN_COLLECTOR -> {
@@ -63,10 +64,54 @@ public class MachineBlockEntity extends BaseContainerBlockEntity {
             }
             case GENERATOR -> {
                 if (charge <= 0 && burnCoal()) charge = 8;
+                if (charge > 0) effect(ParticleTypes.SMOKE);
                 setChanged();
             }
             case CARGO_CRATE -> { }
         }
+    }
+
+    /** Water within two blocks sideways and up to two below, so a net on deck reaches the sea. */
+    private boolean nearWater() {
+        for (BlockPos p : BlockPos.betweenClosed(worldPosition.offset(-2, -2, -2), worldPosition.offset(2, 0, 2))) {
+            if (level.getFluidState(p).is(FluidTags.WATER)) return true;
+        }
+        return false;
+    }
+
+    private void effect(ParticleOptions particle) {
+        if (level instanceof ServerLevel server) {
+            server.sendParticles(particle, worldPosition.getX() + 0.5, worldPosition.getY() + 1.0,
+                    worldPosition.getZ() + 0.5, 6, 0.25, 0.1, 0.25, 0.01);
+        }
+    }
+
+    private boolean has(java.util.function.Predicate<ItemStack> wanted) {
+        return items.stream().anyMatch(wanted);
+    }
+
+    /** Tells the player why the machine is, or is not, working. */
+    String status() {
+        return switch (kind()) {
+            case FISHING_NET -> nearWater() ? "Jaring: menangkap tiap 10 saat" : "Jaring: letak dekat air (maksimum 2 blok)";
+            case RAIN_COLLECTOR -> !has(s -> s.is(Items.GLASS_BOTTLE)) ? "Takung hujan: masukkan Glass Bottle"
+                    : level.isRainingAt(worldPosition.above()) ? "Takung hujan: sedang mengisi" : "Takung hujan: tunggu hujan";
+            case WATER_PURIFIER -> !has(MachineBlockEntity::isWaterBottle) ? "Penapis: masukkan Water Bottle"
+                    : hasPower() ? "Penapis: sedang menapis" : "Penapis: perlu coal atau Generator di sebelah";
+            case DRYING_RACK -> has(s -> s.is(Items.COD) || s.is(Items.SALMON) || s.is(Items.KELP))
+                    ? "Rak: sedang mengering" : "Rak: masukkan ikan mentah atau kelp";
+            case GENERATOR -> charge > 0 || has(EngineMenu::isCoal) ? "Generator: hidup" : "Generator: masukkan coal";
+            case CARGO_CRATE -> "Cargo Crate";
+        };
+    }
+
+    private boolean hasPower() {
+        if (has(EngineMenu::isCoal)) return true;
+        for (Direction d : Direction.values()) {
+            if (level.getBlockEntity(worldPosition.relative(d)) instanceof MachineBlockEntity other
+                    && other.kind() == MachineKind.GENERATOR && other.charge > 0) return true;
+        }
+        return false;
     }
 
     /** Turns a water bottle into Fresh Water, powered by coal or a neighbouring generator. */
@@ -75,6 +120,7 @@ public class MachineBlockEntity extends BaseContainerBlockEntity {
             if (!isWaterBottle(items.get(slot))) continue;
             if (!usePower()) return;
             items.get(slot).shrink(1);
+            effect(ParticleTypes.BUBBLE_POP);
             insert(items, new ItemStack(RaftSurvival.FRESH_WATER.get()));
             setChanged();
             return;
