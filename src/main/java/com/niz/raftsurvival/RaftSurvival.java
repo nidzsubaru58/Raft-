@@ -85,7 +85,18 @@ public class RaftSurvival {
     public static final DeferredHolder<MenuType<?>, MenuType<EngineMenu>> ENGINE_MENU = MENUS.register("engine",
             () -> new MenuType<>(EngineMenu::new, FeatureFlags.DEFAULT_FLAGS));
 
+    public static final List<DeferredBlock<MachineBlock>> MACHINES = java.util.Arrays.stream(MachineKind.values())
+            .map(kind -> BLOCKS.register(kind.id(), () -> new MachineBlock(
+                    BlockBehaviour.Properties.of().strength(2.0F).sound(SoundType.WOOD).noOcclusion(), kind))).toList();
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<MachineBlockEntity>> MACHINE_ENTITY =
+            BLOCK_ENTITIES.register("machine", () -> BlockEntityType.Builder.of(MachineBlockEntity::new,
+                    MACHINES.stream().map(DeferredBlock::get).toArray(net.minecraft.world.level.block.Block[]::new)).build(null));
+    public static final DeferredItem<Item> FRESH_WATER = ITEMS.registerSimpleItem("fresh_water",
+            new Item.Properties().food(new net.minecraft.world.food.FoodProperties.Builder()
+                    .nutrition(3).saturationModifier(0.4F).alwaysEdible().build()));
+
     static {
+        MACHINES.forEach(m -> ITEMS.registerSimpleBlockItem(m.getId().getPath(), m));
         ITEMS.registerSimpleBlockItem("pipe", PIPE);
         ITEMS.registerSimpleBlockItem("anchor", ANCHOR);
         ITEMS.registerSimpleBlockItem("engine_mk2", ENGINE_MK2);
@@ -149,6 +160,8 @@ public class RaftSurvival {
             e.accept(WINDOW.get());
             e.accept(SAIL.get());
             e.accept(HAMMER.get());
+            MACHINES.forEach(m -> e.accept(m.get()));
+            e.accept(FRESH_WATER.get());
             PROPELLERS.forEach(p -> e.accept(p.get()));
         }
     }

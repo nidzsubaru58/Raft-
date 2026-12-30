@@ -7,6 +7,8 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
@@ -120,5 +122,22 @@ public class ShipTests {
             }
             helper.fail("wheel not found");
         });
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void machinesProduce(GameTestHelper helper) {
+        BlockPos rack = new BlockPos(3, 2, 3), purifier = new BlockPos(6, 2, 3);
+        helper.setBlock(rack, RaftSurvival.MACHINES.get(MachineKind.DRYING_RACK.ordinal()).get());
+        helper.setBlock(purifier, RaftSurvival.MACHINES.get(MachineKind.WATER_PURIFIER.ordinal()).get());
+        MachineBlockEntity dry = (MachineBlockEntity) helper.getBlockEntity(rack);
+        dry.setItem(0, new ItemStack(Items.COD));
+        dry.work();
+        helper.assertTrue(dry.getItem(0).is(Items.COOKED_COD), "cod was not dried");
+        MachineBlockEntity water = (MachineBlockEntity) helper.getBlockEntity(purifier);
+        water.setItem(0, PotionContents.createItemStack(Items.POTION, Potions.WATER));
+        water.setItem(1, new ItemStack(Items.COAL));
+        water.work();
+        helper.assertTrue(water.getItem(0).is(RaftSurvival.FRESH_WATER.get()), "water was not purified");
+        helper.succeed();
     }
 }

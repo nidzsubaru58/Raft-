@@ -379,9 +379,24 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
             steer(driver);
             entityData.set(HEADING, getYRot());
             useFuel();
+            if (tickCount % 200 == 0) haulNets();
         } else if (!parked && tickCount > 5) {
             disassemble();
         }
+    }
+
+    /** Fishing nets keep catching while the ship is under way. */
+    private void haulNets() {
+        blocks.forEach((pos, state) -> {
+            if (!(state.getBlock() instanceof MachineBlock machine) || machine.kind != MachineKind.FISHING_NET) return;
+            CompoundTag tag = blockData.get(pos);
+            if (tag == null) return;
+            NonNullList<ItemStack> items = NonNullList.withSize(27, ItemStack.EMPTY);
+            ContainerHelper.loadAllItems(tag, items, level().registryAccess());
+            MachineBlockEntity.insert(items, MachineBlockEntity.catchFrom(random));
+            tag.remove("Items");
+            ContainerHelper.saveAllItems(tag, items, level().registryAccess());
+        });
     }
 
     private void animate() {

@@ -1,0 +1,7 @@
+{
+ "parent": "minecraft:block/cube_all",
+ "textures": {
+  "all": "raftsurvival:block/fishing_net"
+ },
+ "render_type": "minecraft:cutout"
+}

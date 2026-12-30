@@ -20,5 +20,12 @@
  "block.raftsurvival.iron_hull": "Iron Hull",
  "block.raftsurvival.ship_window": "Ship Window",
  "block.raftsurvival.sail": "Sail",
- "item.raftsurvival.repair_hammer": "Repair Hammer"
+ "item.raftsurvival.repair_hammer": "Repair Hammer",
+ "block.raftsurvival.fishing_net": "Fishing Net",
+ "block.raftsurvival.rain_collector": "Rain Collector",
+ "block.raftsurvival.water_purifier": "Water Purifier",
+ "block.raftsurvival.drying_rack": "Drying Rack",
+ "block.raftsurvival.cargo_crate": "Cargo Crate",
+ "block.raftsurvival.generator": "Generator",
+ "item.raftsurvival.fresh_water": "Fresh Water"
 }
