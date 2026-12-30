@@ -79,7 +79,7 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
     private Set<BlockPos> powered;
     private float floatY;
     public float blades, bladesO;
-    public float anchorDrop = -1, anchorDropO;   // client only
+    final Map<BlockPos, Hoist> hoists = new HashMap<>();   // client only
 
     // client-only animation state
     public float wheel, wheelO, roll, rollO, pitch, pitchO;
@@ -633,9 +633,6 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
         double dx = getX() - xo, dz = getZ() - zo;
         Vec3 forward = Vec3.directionFromRotation(0, getYRot());
         double moving = dx * forward.x + dz * forward.z;
-        float down = isAnchored() ? 1 : 0;
-        anchorDropO = anchorDrop < 0 ? down : anchorDrop;
-        anchorDrop = anchorDrop < 0 ? down : Mth.approach(anchorDrop, down, 0.025F);
         hudSpeed += (float) (Math.hypot(dx, dz) * 20 - hudSpeed) * 0.15F;
         float turn = Mth.wrapDegrees(getYRot() - yRotO);
         wheelO = wheel;

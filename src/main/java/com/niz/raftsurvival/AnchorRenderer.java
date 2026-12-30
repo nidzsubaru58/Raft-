@@ -2,19 +2,19 @@ package com.niz.raftsurvival;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import net.minecraft.core.BlockPos;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.model.data.ModelData;
 
-/** Draws the anchor and its chain: from the winch, over the side, down to the water. */
+/** Draws the anchor and its chain: from the winch, over the side, down to the sea bed. */
 public class AnchorRenderer implements BlockEntityRenderer<AnchorBlockEntity> {
     private static final double RING = 1.75;
 
@@ -22,22 +22,14 @@ public class AnchorRenderer implements BlockEntityRenderer<AnchorBlockEntity> {
     public void render(AnchorBlockEntity anchor, float partialTick, PoseStack pose, MultiBufferSource buffer,
                        int light, int overlay) {
         BlockState state = anchor.getBlockState();
-        float target = state.getValue(AnchorBlock.DROPPED) ? 1 : 0;
-        float now = anchor.getLevel().getGameTime() + partialTick;
-        // about two seconds from top to bottom
-        if (anchor.progress < 0) anchor.progress = target;
-        else anchor.progress = Mth.approach(anchor.progress, target, Math.max(0, now - anchor.drawn) * 0.025F);
-        anchor.drawn = now;
-        draw(state, anchor.getBlockPos().getY(), anchor.progress, pose, buffer, light);
+        BlockPos pos = anchor.getBlockPos();
+        float floor = Hoist.floor(anchor.getLevel(), pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+        float sunk = anchor.hoist.step(state.getValue(AnchorBlock.DROPPED), floor,
+                anchor.getLevel().getGameTime() + partialTick);
+        draw(state, sunk, pose, buffer, light);
     }
 
-    /** How far the anchor has to go to get under the sea. */
-    private static double depth(double y) {
-        return Mth.clamp(y - (Ships.WATER_LINE - 1.6), 1.5, 8);
-    }
-
-    static void draw(BlockState state, double y, float progress, PoseStack pose, MultiBufferSource buffer, int light) {
-        double sunk = depth(y) * progress;
+    static void draw(BlockState state, float sunk, PoseStack pose, MultiBufferSource buffer, int light) {
         pose.pushPose();
         pose.translate(0, -sunk, 0);
         var minecraft = Minecraft.getInstance();
@@ -48,7 +40,7 @@ public class AnchorRenderer implements BlockEntityRenderer<AnchorBlockEntity> {
         if (!state.getValue(AnchorBlock.TIED)) return;
         Vec3 over = new Vec3(0.5, RING, 0.5);   // where the chain goes over the side
         Vec3 drum = Vec3.atLowerCornerOf(AnchorBlock.winch(state)).add(0.5, 0.85, 0.5);
-        double sag = Math.min(0.7, drum.distanceTo(over) * 0.15) * (1 - progress * 0.6);
+        double sag = Math.min(0.7, drum.distanceTo(over) * 0.15) * (1 - Math.min(1, sunk) * 0.6);
         Vec3 last = drum;
         for (int i = 1; i <= 8; i++) {
             double t = i / 8.0;
@@ -83,6 +75,6 @@ public class AnchorRenderer implements BlockEntityRenderer<AnchorBlockEntity> {
 
     @Override
     public AABB getRenderBoundingBox(AnchorBlockEntity anchor) {
-        return new AABB(anchor.getBlockPos()).inflate(9);
+        return new AABB(anchor.getBlockPos()).inflate(9).expandTowards(0, -Hoist.CHAIN, 0);
     }
 }

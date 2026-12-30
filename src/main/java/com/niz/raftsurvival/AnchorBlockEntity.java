@@ -6,7 +6,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /** Holds nothing: it only lets the rope be drawn. */
 public class AnchorBlockEntity extends BlockEntity {
-    float progress = -1, drawn;   // client only: how far down it has moved
+    final Hoist hoist = new Hoist();   // client only
 
     public AnchorBlockEntity(BlockPos pos, BlockState state) {
         super(RaftSurvival.ANCHOR_ENTITY.get(), pos, state);
