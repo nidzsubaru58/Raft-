@@ -1,0 +1,15 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "pattern": [
+  "SSS"
+ ],
+ "key": {
+  "S": {
+   "item": "minecraft:string"
+  }
+ },
+ "result": {
+  "id": "raftsurvival:rope",
+  "count": 1
+ }
+}

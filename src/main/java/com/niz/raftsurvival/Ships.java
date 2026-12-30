@@ -56,26 +56,16 @@ public class Ships {
         }
         ship.load(states, data, yaw);
 
-        // remember who is standing on deck, before the blocks disappear
-        AABB box = new AABB(wheel);
-        for (BlockPos p : blocks) box = box.minmax(new AABB(p));
-        List<LivingEntity> crew = level.getEntitiesOfClass(LivingEntity.class, box.expandTowards(0, 3, 0), e -> {
-            BlockPos feet = e.blockPosition();
-            return e != player && !e.isSpectator() && !e.isPassenger()
-                    && (blocks.contains(feet) || blocks.contains(feet.below()) || blocks.contains(feet.below(2)));
-        });
-        ship.setDriver(player, Vec3.directionFromRotation(0, yaw).scale(-0.9));
-        for (LivingEntity e : crew) ship.setOffset(e, e.position().subtract(ship.position()));
         for (BlockPos p : order) {
             level.setBlock(p, p.getY() < WATER_LINE ? Blocks.WATER.defaultBlockState() : Blocks.AIR.defaultBlockState(), FLAGS);
         }
         ship.setFloating(wheel.getY() + sunk, sinking);
         ship.setDamage(damage * 10);
+        ship.setAnchored(states.values().stream().anyMatch(s -> s.getBlock() instanceof AnchorBlock
+                && s.getValue(AnchorBlock.TIED) && s.getValue(AnchorBlock.DROPPED)));
         level.addFreshEntity(ship);
-        player.startRiding(ship, true);
-        for (LivingEntity e : crew) e.startRiding(ship, true);
         say(player, damage >= 10 ? "Hull rosak teruk! Repair dengan Repair Hammer" : sinking ? "Kapal tenggelam! Floater " + floaters + "/" + floatersNeeded(weight)
-                : "WASD untuk jalan, Shift untuk turun");
+                : "Kapal hidup! Klik kanan stereng untuk pandu");
     }
 
     /** Only big ships need floaters: one per 100 blocks from 1000 blocks up. */

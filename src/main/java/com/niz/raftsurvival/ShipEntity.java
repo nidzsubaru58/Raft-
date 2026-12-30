@@ -93,6 +93,212 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
     private int lerpSteps;
     private double lerpX, lerpY, lerpZ;
 
+    private static final Set<ShipEntity> LOADED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private final Map<BlockPos, ShipContainer> containers = new HashMap<>();
+
+    @Override
+    public void onAddedToLevel() {
+        super.onAddedToLevel();
+        LOADED.add(this);
+    }
+
+    @Override
+    public void onRemovedFromLevel() {
+        super.onRemovedFromLevel();
+        LOADED.remove(this);
+    }
+
+    static List<ShipEntity> on(Level level) {
+        return LOADED.stream().filter(s -> s.level() == level && !s.isRemoved()).toList();
+    }
+
+    private double angle(float yaw) { return Math.toRadians(yaw - baseYaw); }
+
+    /** From ship coordinates (block centres are whole numbers in x and z) to the world. */
+    private Vec3 toWorld(Vec3 origin, float yaw, double x, double y, double z) {
+        double cos = Math.cos(angle(yaw)), sin = Math.sin(angle(yaw));
+        return new Vec3(origin.x + x * cos - z * sin, origin.y + y, origin.z + x * sin + z * cos);
+    }
+
+    Vec3 toWorld(double x, double y, double z) { return toWorld(position(), getYRot(), x, y, z); }
+
+    private Vec3 toShip(Vec3 origin, float yaw, Vec3 world) {
+        double cos = Math.cos(angle(yaw)), sin = Math.sin(angle(yaw));
+        Vec3 d = world.subtract(origin);
+        return new Vec3(d.x * cos + d.z * sin, d.y, -d.x * sin + d.z * cos);
+    }
+
+    /** Collision boxes of the ship's blocks that touch the query, as if the ship were at origin. */
+    private void boxes(Vec3 origin, float yaw, net.minecraft.world.phys.AABB query, List<net.minecraft.world.phys.shapes.VoxelShape> out) {
+        Vec3 mid = toShip(origin, yaw, query.getCenter());
+        double half = Math.max(query.getXsize(), query.getZsize()) * 0.71 + 1;
+        boolean sideways = Math.abs(Math.sin(angle(yaw))) > 0.71;
+        for (int x = Mth.floor(mid.x - half); x <= Mth.ceil(mid.x + half); x++) {
+            for (int y = Mth.floor(query.minY - origin.y) - 1; y <= Mth.floor(query.maxY - origin.y); y++) {
+                for (int z = Mth.floor(mid.z - half); z <= Mth.ceil(mid.z + half); z++) {
+                    BlockState state = blocks.get(new BlockPos(x, y, z));
+                    if (state == null) continue;
+                    var shape = state.getCollisionShape(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
+                    for (var part : shape.toAabbs()) {
+                        Vec3 c = toWorld(origin, yaw, x + part.getCenter().x - 0.5, y, z + part.getCenter().z - 0.5);
+                        double hx = (sideways ? part.getZsize() : part.getXsize()) / 2;
+                        double hz = (sideways ? part.getXsize() : part.getZsize()) / 2;
+                        var box = new net.minecraft.world.phys.AABB(c.x - hx, c.y + part.minY, c.z - hz,
+                                c.x + hx, c.y + part.maxY, c.z + hz);
+                        if (box.intersects(query)) out.add(net.minecraft.world.phys.shapes.Shapes.create(box));
+                    }
+                }
+            }
+        }
+    }
+
+    public static List<net.minecraft.world.phys.shapes.VoxelShape> addDecks(Level level, Entity self,
+            net.minecraft.world.phys.AABB query, List<net.minecraft.world.phys.shapes.VoxelShape> others) {
+        if (LOADED.isEmpty() || self == null || self instanceof ShipEntity || self.isPassenger()) return others;
+        List<net.minecraft.world.phys.shapes.VoxelShape> all = null;
+        for (ShipEntity ship : LOADED) {
+            if (ship.level() != level || ship.isRemoved() || !ship.reach().intersects(query)) continue;
+            if (all == null) all = new ArrayList<>(others);
+            ship.boxes(ship.position(), ship.getYRot(), query.inflate(1.0E-7), all);
+        }
+        return all == null ? others : all;
+    }
+
+    private net.minecraft.world.phys.AABB reach() {
+        double r = radius() * 1.42 + 2;
+        int low = 0, high = 0;
+        if (height == null) {
+            for (BlockPos p : blocks.keySet()) {
+                low = Math.min(low, p.getY());
+                high = Math.max(high, p.getY());
+            }
+            height = new int[] {low, high};
+        }
+        return new net.minecraft.world.phys.AABB(getX() - r, getY() + height[0] - 1, getZ() - r,
+                getX() + r, getY() + height[1] + 3, getZ() + r);
+    }
+
+    private int[] height;
+
+    private boolean stands(Entity e, Vec3 origin, float yaw) {
+        List<net.minecraft.world.phys.shapes.VoxelShape> under = new ArrayList<>();
+        var box = e.getBoundingBox();
+        boxes(origin, yaw, new net.minecraft.world.phys.AABB(box.minX, box.minY - 0.3, box.minZ, box.maxX, box.minY + 0.05, box.maxZ), under);
+        return !under.isEmpty();
+    }
+
+    /** Takes whoever stands on deck along. Players move themselves, on their own client. */
+    private void carry(Vec3 from, float fromYaw) {
+        if (from.distanceToSqr(position()) < 1.0E-8 && fromYaw == getYRot()) return;
+        for (Entity e : level().getEntities(this, reach().inflate(1))) {
+            boolean mine = level().isClientSide ? e instanceof Player p && p.isLocalPlayer() : !(e instanceof Player);
+            if (!mine || e.isPassenger() || e instanceof ShipEntity || !stands(e, from, fromYaw)) continue;
+            Vec3 local = toShip(from, fromYaw, e.position());
+            e.setPos(toWorld(local.x, local.y, local.z));
+            e.setYRot(e.getYRot() + getYRot() - fromYaw);
+        }
+    }
+
+    /** The first block a look ray meets, or null. */
+    BlockPos pick(Vec3 eye, Vec3 look, double limit) {
+        for (double d = 0; d <= limit; d += 0.05) {
+            Vec3 at = toShip(position(), getYRot(), eye.add(look.scale(d)));
+            BlockPos cell = BlockPos.containing(at.x + 0.5, at.y, at.z + 0.5);
+            BlockState state = blocks.get(cell);
+            if (state == null) continue;
+            var shape = state.getShape(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
+            Vec3 in = new Vec3(at.x + 0.5 - cell.getX(), at.y - cell.getY(), at.z + 0.5 - cell.getZ());
+            if (shape.toAabbs().stream().anyMatch(b -> b.contains(in))) return cell;
+        }
+        return null;
+    }
+
+    boolean usable(BlockPos rel) {
+        BlockState state = blocks.get(rel);
+        return state != null && (state.is(RaftSurvival.WHEEL.get()) || state.getBlock() instanceof AnchorBlock
+                || slots(state) > 0);
+    }
+
+    private static int slots(BlockState state) {
+        if (state.getBlock() instanceof EngineBlock) return 2;
+        return state.getBlock() instanceof MachineBlock || state.getBlock() instanceof net.minecraft.world.level.block.ChestBlock
+                || state.is(net.minecraft.world.level.block.Blocks.BARREL) ? 27 : 0;
+    }
+
+    /** A right click on one of the ship's blocks (server side). */
+    void use(Player player, BlockPos rel, boolean sneak) {
+        if (!usable(rel) || player.isSpectator()
+                || player.distanceToSqr(toWorld(rel.getX(), rel.getY() + 0.5, rel.getZ())) > 64) return;
+        BlockState state = blocks.get(rel);
+        if (state.is(RaftSurvival.WHEEL.get())) {
+            if (sneak) HelmMenu.open(player, null, this);
+            else drive(player);
+        } else if (state.getBlock() instanceof AnchorBlock) {
+            if (!state.getValue(AnchorBlock.TIED)) {
+                AnchorBlock.say(player, "Anchor ni takde tali");
+                return;
+            }
+            entityData.set(ANCHORED, !sneak);
+            AnchorBlock.say(player, sneak ? "Anchor ditarik balik" : "Anchor dijatuhkan");
+        } else {
+            openContainer(player, rel, slots(state));
+        }
+    }
+
+    private void openContainer(Player player, BlockPos rel, int size) {
+        CompoundTag tag = blockData.get(rel);
+        if (tag == null || tag.contains("LootTable")) return;
+        ShipContainer container = containers.computeIfAbsent(rel, p -> new ShipContainer(this, p, size));
+        var title = blocks.get(rel).getBlock().getName();
+        player.openMenu(new net.minecraft.world.SimpleMenuProvider((id, inventory, p) -> size == 2
+                ? new EngineMenu(id, inventory, container)
+                : net.minecraft.world.inventory.ChestMenu.threeRows(id, inventory, container), title));
+    }
+
+    private void refresh(BlockPos rel) {
+        ShipContainer container = containers.get(rel);
+        if (container != null) container.reload();
+    }
+
+    private Vec3 helmSpot() {
+        return Vec3.directionFromRotation(0, baseYaw).scale(-0.9);
+    }
+
+    void drive(Player player) {
+        if (player.isPassenger() || driver() != null) return;
+        parked = false;
+        setDriver(player, helmSpot());
+        player.startRiding(this, true);
+        player.displayClientMessage(Component.literal("WASD untuk jalan, Shift untuk lepas stereng"), true);
+    }
+
+    void setAnchored(boolean down) { entityData.set(ANCHORED, down); }
+
+    @Override
+    public Vec3 getDismountLocationForPassenger(LivingEntity passenger) {
+        Vec3 spot = helmSpot();
+        return toWorld(spot.x, 0.05, spot.z);
+    }
+
+    /** Without anyone at the wheel the ship stays assembled and rides the current. */
+    private void idle() {
+        if (!entityData.get(SINKING) && airborne() && fits(position().add(0, -0.1, 0), getYRot())) {
+            floatY = (float) getY() - 0.1F;
+            entityData.set(TARGET_Y, floatY);
+            setPos(getX(), floatY, getZ());
+            return;
+        }
+        double dy = Mth.clamp(entityData.get(TARGET_Y) - getY(), -0.02, 0.02);
+        if (Math.abs(dy) > 0.001 && fits(position().add(0, dy, 0), getYRot())) setPos(getX(), getY() + dy, getZ());
+        speed = 0;
+        if (isAnchored() || entityData.get(SINKING)) return;
+        drift();
+        if (!level().getBiome(blockPosition()).is(net.minecraft.tags.BiomeTags.IS_OCEAN)) return;
+        var way = Drift.current(level().getGameTime());
+        Vec3 next = position().add(way.getStepX() * 0.01, 0, way.getStepZ() * 0.01);
+        if (fits(next, getYRot())) setPos(next.x, next.y, next.z);
+    }
+
     public ShipEntity(EntityType<?> type, Level level) {
         super(type, level);
         noPhysics = true;
@@ -218,7 +424,7 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
     public int range() { return entityData.get(RANGE); }
 
     public boolean hasAnchor() {
-        return blocks.values().stream().anyMatch(s -> s.is(RaftSurvival.ANCHOR.get()));
+        return blocks.values().stream().anyMatch(s -> s.getBlock() instanceof AnchorBlock && s.getValue(AnchorBlock.TIED));
     }
 
     public void toggleAnchor() {
@@ -304,18 +510,7 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
     }
 
     @Override
-    public boolean isPickable() { return !isRemoved(); }
-
-    @Override
-    public InteractionResult interact(Player player, InteractionHand hand) {
-        if (player.isPassenger() || driver() != null) return InteractionResult.PASS;
-        if (!level().isClientSide) {
-            parked = false;
-            setDriver(player, Vec3.directionFromRotation(0, baseYaw).scale(-0.9));
-            player.startRiding(this, true);
-        }
-        return InteractionResult.sidedSuccess(level().isClientSide);
-    }
+    public boolean isPickable() { return false; }
 
     @Override
     protected boolean canAddPassenger(Entity passenger) {
@@ -372,23 +567,27 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
     @Override
     public void tick() {
         super.tick();
+        Vec3 from = position();
+        float fromYaw = getYRot();
         if (level().isClientSide) {
             float heading = entityData.get(HEADING);
             if (lerpSteps > 0) lerpPositionAndRotationStep(lerpSteps--, lerpX, lerpY, lerpZ, heading, 0);
             else setYRot(heading);
             animate();
-            return;
-        }
-        Player driver = driver();
-        if (driver != null) {
-            parked = false;
-            steer(driver);
+        } else {
+            Player driver = driver();
+            if (driver != null) {
+                parked = false;
+                steer(driver);
+                useFuel();
+                if (tickCount % 200 == 0) haulNets();
+            } else if (tickCount > 5) {
+                entityData.set(BOOST, 0F);
+                idle();
+            }
             entityData.set(HEADING, getYRot());
-            useFuel();
-            if (tickCount % 200 == 0) haulNets();
-        } else if (!parked && tickCount > 5) {
-            disassemble();
         }
+        carry(from, fromYaw);
     }
 
     /** Fishing nets keep catching while the ship is under way. */
@@ -402,6 +601,7 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
             MachineBlockEntity.insert(items, MachineBlockEntity.catchFrom(random));
             tag.remove("Items");
             ContainerHelper.saveAllItems(tag, items, level().registryAccess());
+            refresh(pos);
         });
     }
 
@@ -430,10 +630,10 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
         double rad = Math.toRadians(getYRot() - baseYaw);
         double cos = Math.cos(rad), sin = Math.sin(rad);
         for (BlockPos rel : hull()) {
-            if (rel.getY() > -1 || random.nextInt(12) != 0) continue;
+            if (Math.abs(getY() + rel.getY() - (Ships.WATER_LINE - 1)) > 0.6 || random.nextInt(12) != 0) continue;
             double x = getX() + rel.getX() * cos - rel.getZ() * sin + random.nextDouble() - 0.5;
             double z = getZ() + rel.getX() * sin + rel.getZ() * cos + random.nextDouble() - 0.5;
-            level().addParticle(ParticleTypes.SPLASH, x, getY(), z, 0, 0.05, 0);
+            level().addParticle(ParticleTypes.SPLASH, x, Ships.WATER_LINE, z, 0, 0.05, 0);
         }
     }
 
@@ -509,6 +709,7 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
             fuel.get(1).shrink(1);
             tag.remove("Items");
             ContainerHelper.saveAllItems(tag, fuel, level().registryAccess());
+            refresh(running.get(0));
         }
         double boost = running.isEmpty() ? 0 : engine(running.get(0)).boost;
         heatRate = running.isEmpty() ? 0 : engine(running.get(0)).heat;
@@ -562,6 +763,14 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
             return;
         }
 
+        Map<Entity, Vec3> aboard = new HashMap<>();
+        for (Entity e : level().getEntities(this, reach().inflate(1))) {
+            if (!(e instanceof ShipEntity) && !e.isPassenger() && stands(e, position(), getYRot())) {
+                aboard.put(e, toShip(position(), getYRot(), e.position()));
+            }
+        }
+        for (Entity e : getPassengers()) aboard.put(e, helmSpot());
+
         List<BlockPos> order = new ArrayList<>(blocks.keySet());
         order.sort(Comparator.comparingInt((BlockPos p) -> p.getY()));
         for (BlockPos rel : order) {
@@ -570,6 +779,9 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
             if (state.is(RaftSurvival.WHEEL.get())) {
                 state = state.setValue(SteeringWheelBlock.DAMAGE, Mth.clamp(Mth.ceil(damage() / 10), 0, 10));
                 state = state.setValue(SteeringWheelBlock.SUNK, Mth.clamp(Math.round(floatY - origin.getY()), 0, 3));
+            }
+            if (state.getBlock() instanceof AnchorBlock && state.getValue(AnchorBlock.TIED)) {
+                state = state.setValue(AnchorBlock.DROPPED, isAnchored());
             }
             level().setBlock(to, state, Ships.FLAGS);
             CompoundTag tag = blockData.get(rel);
@@ -581,19 +793,14 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
             }
         }
         // put everyone back on the same spot of the deck
-        CompoundTag crew = entityData.get(CREW).copy();
-        for (String key : crew.getAllKeys()) {
-            if (key.equals("driver")) continue;
-            Entity e = ((ServerLevel) level()).getEntity(UUID.fromString(key));
-            if (e == null || !e.isAlive()) continue;
-            Vec3 local = offset(crew.getCompound(key));
-            double rad = Math.toRadians(turns * 90);
-            double cos = Math.round(Math.cos(rad)), sin = Math.round(Math.sin(rad));
+        double cos = Math.round(Math.cos(Math.toRadians(turns * 90))), sin = Math.round(Math.sin(Math.toRadians(turns * 90)));
+        BlockPos at = origin;
+        aboard.forEach((e, local) -> {
             e.stopRiding();
-            e.teleportTo(origin.getX() + 0.5 + local.x * cos - local.z * sin, origin.getY() + local.y + 0.05,
-                    origin.getZ() + 0.5 + local.x * sin + local.z * cos);
+            e.teleportTo(at.getX() + 0.5 + local.x * cos - local.z * sin, at.getY() + local.y + 0.05,
+                    at.getZ() + 0.5 + local.x * sin + local.z * cos);
             e.resetFallDistance();
-        }
+        });
         discard();
     }
 

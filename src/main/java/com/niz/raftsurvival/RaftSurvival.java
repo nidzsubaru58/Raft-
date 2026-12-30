@@ -67,8 +67,9 @@ public class RaftSurvival {
             propeller("small", 0.04), propeller("medium", 0.07), propeller("large", 0.10),
             propeller("huge", 0.14), propeller("huge_plus", 0.18));
     public static final DeferredBlock<net.minecraft.world.level.block.Block> FLOATER = BLOCKS.registerSimpleBlock("floater", wood());
-    public static final DeferredBlock<net.minecraft.world.level.block.Block> ANCHOR =
-            BLOCKS.registerSimpleBlock("anchor", BlockBehaviour.Properties.of().strength(3.0F).sound(SoundType.METAL).noOcclusion());
+    public static final DeferredBlock<AnchorBlock> ANCHOR = BLOCKS.register("anchor",
+            () -> new AnchorBlock(BlockBehaviour.Properties.of().strength(3.0F).sound(SoundType.METAL).noOcclusion()));
+    public static final DeferredItem<RopeItem> ROPE = ITEMS.register("rope", () -> new RopeItem(new Item.Properties()));
     public static final DeferredItem<Item> OIL = ITEMS.registerSimpleItem("oil");
 
     public static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(Registries.ENTITY_TYPE, MODID);
@@ -97,6 +98,9 @@ public class RaftSurvival {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<MachineBlockEntity>> MACHINE_ENTITY =
             BLOCK_ENTITIES.register("machine", () -> BlockEntityType.Builder.of(MachineBlockEntity::new,
                     MACHINES.stream().map(DeferredBlock::get).toArray(net.minecraft.world.level.block.Block[]::new)).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<AnchorBlockEntity>> ANCHOR_ENTITY =
+            BLOCK_ENTITIES.register("anchor",
+                    () -> BlockEntityType.Builder.of(AnchorBlockEntity::new, ANCHOR.get()).build(null));
     public static final DeferredItem<Item> FRESH_WATER = ITEMS.registerSimpleItem("fresh_water",
             new Item.Properties().food(new net.minecraft.world.food.FoodProperties.Builder()
                     .nutrition(3).saturationModifier(0.4F).alwaysEdible().build()));
@@ -171,11 +175,15 @@ public class RaftSurvival {
                     (payload, context) -> ThirstPayload.client = payload.value());
             registrar.playToServer(AnchorPayload.TYPE, AnchorPayload.CODEC,
                     (payload, context) -> AnchorPayload.handle(context.player()));
+            registrar.playToServer(ShipUsePayload.TYPE, ShipUsePayload.CODEC,
+                    (payload, context) -> payload.handle(context.player()));
         });
         BLOCK_ENTITIES.register(modBus);
         // let Shift + right click reach the wheel even while holding an item
         NeoForge.EVENT_BUS.addListener((PlayerInteractEvent.RightClickBlock e) -> {
-            if (e.getEntity().isShiftKeyDown() && e.getLevel().getBlockState(e.getPos()).is(WHEEL.get())) {
+            if (e.getEntity().isShiftKeyDown() && e.getLevel().getBlockState(e.getPos()).is(WHEEL.get())
+                    || e.getEntity().isShiftKeyDown() && e.getEntity().getMainHandItem().isEmpty() == false
+                    && e.getLevel().getBlockState(e.getPos()).is(ANCHOR.get())) {
                 e.setUseBlock(TriState.TRUE);
                 e.setUseItem(TriState.FALSE);
             }
@@ -193,6 +201,7 @@ public class RaftSurvival {
             e.accept(OIL.get());
             e.accept(PIPE.get());
             e.accept(ANCHOR.get());
+            e.accept(ROPE.get());
             e.accept(ENGINE_MK2.get());
             e.accept(ENGINE_MK3.get());
             e.accept(REINFORCED.get());

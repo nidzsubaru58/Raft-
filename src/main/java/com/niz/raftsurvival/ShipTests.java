@@ -54,7 +54,7 @@ public class ShipTests {
     @GameTest(template = "empty", timeoutTicks = 100)
     public static void disassembleKeepsChest(GameTestHelper helper) {
         Player player = assemble(helper);
-        helper.runAfterDelay(10, player::stopRiding);
+        helper.runAfterDelay(10, () -> ship(helper).disassemble());
         helper.runAfterDelay(20, () -> {
             assertChestKept(helper);
             helper.succeed();
@@ -67,7 +67,7 @@ public class ShipTests {
         BlockPos from = WHEEL.offset(-5, -1, -5), to = WHEEL.offset(5, 3, 5);
         helper.runAfterDelay(10, () -> {
             BlockPos.betweenClosed(from, to).forEach(p -> helper.setBlock(p, Blocks.STONE));
-            player.stopRiding();
+            ship(helper).disassemble();
         });
         helper.runAfterDelay(20, () -> {
             helper.assertTrue(ship(helper).isParked(), "ship should be parked");
@@ -82,6 +82,7 @@ public class ShipTests {
     @GameTest(template = "empty", timeoutTicks = 100)
     public static void serverMovesShip(GameTestHelper helper) {
         Player player = assemble(helper);
+        ship(helper).drive(player);
         double startZ = ship(helper).getZ(), startX = ship(helper).getX();
         helper.onEachTick(() -> player.zza = 1.0F);
         helper.runAfterDelay(40, () -> {
@@ -94,9 +95,10 @@ public class ShipTests {
 
     @GameTest(template = "empty", timeoutTicks = 100)
     public static void anchorHoldsShip(GameTestHelper helper) {
-        helper.setBlock(WHEEL.offset(-1, 0, -1), RaftSurvival.ANCHOR.get());
+        helper.setBlock(WHEEL.offset(-1, 0, -1), AnchorBlock.tie(RaftSurvival.ANCHOR.get().defaultBlockState(), new BlockPos(0, 0, 1)));
         Player player = assemble(helper);
         double startX = ship(helper).getX(), startZ = ship(helper).getZ();
+        ship(helper).drive(player);
         ship(helper).toggleAnchor();
         helper.onEachTick(() -> player.zza = 1.0F);
         helper.runAfterDelay(30, () -> {
@@ -111,7 +113,7 @@ public class ShipTests {
     public static void damageIsKeptAndRepaired(GameTestHelper helper) {
         Player player = assemble(helper);
         helper.runAfterDelay(5, () -> ship(helper).setDamage(30));
-        helper.runAfterDelay(10, player::stopRiding);
+        helper.runAfterDelay(10, () -> ship(helper).disassemble());
         helper.runAfterDelay(20, () -> {
             for (BlockPos p : BlockPos.betweenClosed(WHEEL.offset(-4, -1, -4), WHEEL.offset(4, 3, 4))) {
                 var state = helper.getBlockState(p);
@@ -220,7 +222,7 @@ public class ShipTests {
         helper.assertTrue(level.getBlockState(at.east()).is(Blocks.OAK_PLANKS), "plank not moved");
         ChestBlockEntity chest = (ChestBlockEntity) level.getBlockEntity(at.east().above());
         helper.assertTrue(chest != null && chest.getItem(0).is(Items.DIAMOND), "chest contents lost");
-        level.setBlockAndUpdate(at.east(2), RaftSurvival.ANCHOR.get().defaultBlockState());
+        level.setBlockAndUpdate(at.east(2), AnchorBlock.tie(RaftSurvival.ANCHOR.get().defaultBlockState(), new BlockPos(0, 0, 1)).setValue(AnchorBlock.DROPPED, true));
         helper.assertTrue(Drift.shift(level, at.east(), net.minecraft.core.Direction.EAST).isEmpty(), "anchor ignored");
         for (BlockPos p : new BlockPos[] {at.east().above(), at.east(), at.east(2)}) {
             level.removeBlockEntity(p);
@@ -228,6 +230,26 @@ public class ShipTests {
         }
         helper.assertTrue(!Flotsam.crateLoot(level.random).isEmpty(), "empty crate");
         helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void deckIsSolidAndUsable(GameTestHelper helper) {
+        Player player = assemble(helper);
+        helper.runAfterDelay(8, () -> {
+            ShipEntity ship = ship(helper);
+            helper.assertTrue(!player.isPassenger(), "assembling should not seat the player");
+            var pig = helper.spawn(EntityType.PIG, WHEEL.offset(-1, 1, -1));
+            helper.runAfterDelay(30, () -> {
+                helper.assertTrue(pig.onGround() && pig.getY() > ship.getY() - 0.1, "pig fell through the deck: " + pig.getY());
+                var chest = ship.blocks().keySet().stream().filter(p -> ship.blocks().get(p).is(Blocks.CHEST)).findFirst();
+                helper.assertTrue(chest.isPresent() && ship.usable(chest.get()), "chest not usable");
+                var container = new ShipContainer(ship, chest.get(), 27);
+                helper.assertTrue(container.getItem(0).getCount() == 5, "chest contents not readable");
+                ship.disassemble();
+                assertChestKept(helper);
+                helper.succeed();
+            });
+        });
     }
 
     @GameTest(template = "empty", timeoutTicks = 100)
@@ -244,12 +266,13 @@ public class ShipTests {
 
     @GameTest(template = "empty", timeoutTicks = 100)
     public static void anchorKeyAndFuelRange(GameTestHelper helper) {
-        helper.setBlock(WHEEL.offset(-1, 0, -1), RaftSurvival.ANCHOR.get());
+        helper.setBlock(WHEEL.offset(-1, 0, -1), AnchorBlock.tie(RaftSurvival.ANCHOR.get().defaultBlockState(), new BlockPos(0, 0, 1)));
         helper.setBlock(WHEEL.offset(-1, 0, 1), RaftSurvival.ENGINE.get());
         EngineBlockEntity engine = (EngineBlockEntity) helper.getBlockEntity(WHEEL.offset(-1, 0, 1));
         engine.setItem(0, new ItemStack(RaftSurvival.OIL.get(), 3));
         engine.setItem(1, new ItemStack(Items.COAL, 2));
         Player player = assemble(helper);
+        ship(helper).drive(player);
         helper.runAfterDelay(25, () -> {
             ShipEntity ship = ship(helper);
             helper.assertTrue(ship.range() == 80, "range should be 2 loads of 40, was " + ship.range());

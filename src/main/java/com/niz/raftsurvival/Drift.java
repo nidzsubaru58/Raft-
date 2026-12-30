@@ -53,7 +53,8 @@ public class Drift {
         int bottom = blocks.stream().mapToInt(BlockPos::getY).min().orElse(0);
         if (bottom < Ships.WATER_LINE - 2 || bottom > Ships.WATER_LINE) return Set.of(); // not floating
         for (BlockPos p : blocks) {
-            if (level.getBlockState(p).is(RaftSurvival.ANCHOR.get())) return Set.of();
+            BlockState there = level.getBlockState(p);
+            if (there.getBlock() instanceof AnchorBlock && there.getValue(AnchorBlock.DROPPED)) return Set.of();
             BlockPos to = p.relative(way);
             if (!level.isLoaded(to) || !blocks.contains(to) && !Ships.isOpen(level.getBlockState(to))) return Set.of();
         }

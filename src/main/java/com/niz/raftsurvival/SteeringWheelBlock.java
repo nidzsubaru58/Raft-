@@ -81,8 +81,7 @@ public class SteeringWheelBlock extends Block {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (level instanceof ServerLevel server) {
-            if (player.isShiftKeyDown()) HelmMenu.open(player, pos, null);
-            else Ships.useWheel(server, pos, player);
+            HelmMenu.open(player, pos, null);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }

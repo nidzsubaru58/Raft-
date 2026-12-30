@@ -3,9 +3,11 @@ loaderVersion="[4,)"
 license="All Rights Reserved"
 [[mods]]
 modId="raftsurvival"
-version="0.13.0"
+version="0.16.0"
 displayName="Raft Survival"
 authors="Niz"
+[[mixins]]
+config="raftsurvival.mixins.json"
 [[dependencies.raftsurvival]]
 modId="neoforge"
 type="required"

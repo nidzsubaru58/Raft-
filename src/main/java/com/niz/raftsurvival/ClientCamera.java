@@ -36,6 +36,9 @@ public class ClientCamera {
                 e.registerEntityRenderer(RaftSurvival.SHIP.get(), ShipRenderer::new));
         modBus.addListener((EntityRenderersEvent.RegisterRenderers e) ->
                 e.registerEntityRenderer(RaftSurvival.FLOTSAM.get(), FlotsamRenderer::new));
+        NeoForge.EVENT_BUS.addListener(ShipClicks::onUse);
+        modBus.addListener((EntityRenderersEvent.RegisterRenderers e) ->
+                e.registerBlockEntityRenderer(RaftSurvival.ANCHOR_ENTITY.get(), context -> new AnchorRenderer()));
         // clearer water: see twice as far under the surface
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.ViewportEvent.RenderFog e) -> {
             if (e.getType() != net.minecraft.world.level.material.FogType.WATER) return;
