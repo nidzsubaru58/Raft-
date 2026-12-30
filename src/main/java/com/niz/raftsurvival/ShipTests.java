@@ -384,6 +384,7 @@ public class ShipTests {
                 if (!state.is(RaftSurvival.WHEEL.get())) continue;
                 helper.assertTrue(state.getValue(SteeringWheelBlock.LEAKS) == 1, "leak not saved");
                 helper.assertTrue(state.getValue(SteeringWheelBlock.WATER) == 2, "water not saved");
+                player.getInventory().add(new ItemStack(Items.OAK_PLANKS, 4));
                 SteeringWheelBlock.repair(helper.getLevel(), helper.absolutePos(p), state, player);
                 helper.assertTrue(helper.getBlockState(p).getValue(SteeringWheelBlock.LEAKS) == 0, "leak not patched");
                 helper.succeed();
