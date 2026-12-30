@@ -34,6 +34,14 @@ public class ClientCamera {
         });
         modBus.addListener((EntityRenderersEvent.RegisterRenderers e) ->
                 e.registerEntityRenderer(RaftSurvival.SHIP.get(), ShipRenderer::new));
+        modBus.addListener((EntityRenderersEvent.RegisterRenderers e) ->
+                e.registerEntityRenderer(RaftSurvival.FLOTSAM.get(), FlotsamRenderer::new));
+        // clearer water: see twice as far under the surface
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.ViewportEvent.RenderFog e) -> {
+            if (e.getType() != net.minecraft.world.level.material.FogType.WATER) return;
+            e.scaleFarPlaneDistance(2.0F);
+            e.setCanceled(true);
+        });
         modBus.addListener((RegisterMenuScreensEvent e) -> {
             e.register(RaftSurvival.HELM.get(), HelmScreen::new);
             e.register(RaftSurvival.ENGINE_MENU.get(), EngineScreen::new);

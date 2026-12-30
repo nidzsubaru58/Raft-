@@ -76,6 +76,10 @@ public class RaftSurvival {
             () -> EntityType.Builder.<ShipEntity>of(ShipEntity::new, MobCategory.MISC)
                     .sized(1.0F, 1.0F).clientTrackingRange(10).updateInterval(1).build("ship"));
 
+    public static final DeferredHolder<EntityType<?>, EntityType<Flotsam>> FLOTSAM = ENTITIES.register("flotsam",
+            () -> EntityType.Builder.<Flotsam>of(Flotsam::new, MobCategory.MISC)
+                    .sized(0.8F, 0.6F).clientTrackingRange(6).updateInterval(1).build("flotsam"));
+
     public static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, MODID);
     public static final DeferredHolder<MenuType<?>, MenuType<HelmMenu>> HELM = MENUS.register("helm",
             () -> new MenuType<>(HelmMenu::new, FeatureFlags.DEFAULT_FLAGS));
@@ -120,6 +124,17 @@ public class RaftSurvival {
         ITEMS.registerSimpleBlockItem("floater", FLOATER);
     }
 
+    static void buildStarterRaft(ServerLevel level, BlockPos centre) {
+        var planks = List.of(Blocks.OAK_PLANKS, Blocks.SPRUCE_PLANKS, Blocks.BIRCH_PLANKS, Blocks.JUNGLE_PLANKS,
+                Blocks.ACACIA_PLANKS, Blocks.DARK_OAK_PLANKS);
+        for (int x = -1; x <= 1; x++) {
+            for (int z = -2; z <= 2; z++) {
+                level.setBlockAndUpdate(centre.offset(x, 0, z),
+                        planks.get(level.random.nextInt(planks.size())).defaultBlockState());
+            }
+        }
+    }
+
     private static DeferredBlock<PropellerBlock> propeller(String size, double boost) {
         return BLOCKS.register("propeller_" + size, () -> new PropellerBlock(metal().noOcclusion(), boost));
     }
@@ -148,6 +163,7 @@ public class RaftSurvival {
         MENUS.register(modBus);
         ATTACHMENTS.register(modBus);
         NeoForge.EVENT_BUS.addListener(Thirst::onTick);
+        NeoForge.EVENT_BUS.addListener(Drift::onTick);
         NeoForge.EVENT_BUS.addListener(Thirst::onDrink);
         modBus.addListener((RegisterPayloadHandlersEvent e) -> {
             var registrar = e.registrar("1");
@@ -191,7 +207,7 @@ public class RaftSurvival {
         }
     }
 
-    // Raft World: build a 5x5 starter raft the first time a player joins
+    // Raft World: a bare 3x5 raft of mixed planks the first time a player joins
     private static void firstJoin(PlayerEvent.PlayerLoggedInEvent e) {
         if (!(e.getEntity() instanceof ServerPlayer player)) return;
         ServerLevel level = player.serverLevel();
@@ -201,18 +217,13 @@ public class RaftSurvival {
         if (saved.getBoolean("raftsurvival_started")) return;
 
         BlockPos c = new BlockPos(player.getBlockX(), 62, player.getBlockZ());
-        boolean hasRaft = level.getBlockState(c).is(Blocks.OAK_PLANKS);
-        if (!hasRaft) {
-            if (!level.getBlockState(c).is(Blocks.WATER)) return;
-            for (int x = -2; x <= 2; x++) {
-                for (int z = -2; z <= 2; z++) {
-                    boolean corner = Math.abs(x) == 2 && Math.abs(z) == 2;
-                    level.setBlockAndUpdate(c.offset(x, 0, z),
-                            corner ? FLOATER.get().defaultBlockState() : Blocks.OAK_PLANKS.defaultBlockState());
-                }
-            }
-            level.setBlockAndUpdate(c.offset(0, 1, -2), WHEEL.get().defaultBlockState());
+        if (level.getBlockState(c).is(Blocks.WATER)) {
+            buildStarterRaft(level, c);
+        } else if (!level.getBlockState(c).is(net.minecraft.tags.BlockTags.PLANKS)) {
+            return;
         }
+        // no wheel on the raft, but one in the pocket for when it is time to sail
+        player.getInventory().add(new net.minecraft.world.item.ItemStack(WHEEL.get()));
         player.teleportTo(c.getX() + 0.5, 63, c.getZ() + 0.5);
         saved.putBoolean("raftsurvival_started", true);
         player.getPersistentData().put(Player.PERSISTED_NBT_TAG, saved);

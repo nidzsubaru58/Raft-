@@ -205,6 +205,32 @@ public class ShipTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 100)
+    public static void raftDriftsUnlessAnchored(GameTestHelper helper) {
+        // lift the test raft to the sea's water line, whatever height the test world is at
+        BlockPos base = helper.absolutePos(new BlockPos(5, 2, 5));
+        BlockPos at = new BlockPos(base.getX(), Ships.WATER_LINE - 1, base.getZ());
+        var level = helper.getLevel();
+        for (BlockPos p : BlockPos.betweenClosed(at.offset(-3, -1, -3), at.offset(3, 3, 3))) {
+            level.setBlock(p, Blocks.AIR.defaultBlockState(), Ships.FLAGS);
+        }
+        level.setBlockAndUpdate(at, Blocks.OAK_PLANKS.defaultBlockState());
+        level.setBlockAndUpdate(at.above(), Blocks.CHEST.defaultBlockState());
+        ((ChestBlockEntity) level.getBlockEntity(at.above())).setItem(0, new ItemStack(Items.DIAMOND));
+        helper.assertTrue(!Drift.shift(level, at, net.minecraft.core.Direction.EAST).isEmpty(), "raft did not move");
+        helper.assertTrue(level.getBlockState(at.east()).is(Blocks.OAK_PLANKS), "plank not moved");
+        ChestBlockEntity chest = (ChestBlockEntity) level.getBlockEntity(at.east().above());
+        helper.assertTrue(chest != null && chest.getItem(0).is(Items.DIAMOND), "chest contents lost");
+        level.setBlockAndUpdate(at.east(2), RaftSurvival.ANCHOR.get().defaultBlockState());
+        helper.assertTrue(Drift.shift(level, at.east(), net.minecraft.core.Direction.EAST).isEmpty(), "anchor ignored");
+        for (BlockPos p : new BlockPos[] {at.east().above(), at.east(), at.east(2)}) {
+            level.removeBlockEntity(p);
+            level.setBlock(p, Blocks.AIR.defaultBlockState(), Ships.FLAGS);
+        }
+        helper.assertTrue(!Flotsam.crateLoot(level.random).isEmpty(), "empty crate");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
     public static void thirstDrainsAndRefills(GameTestHelper helper) {
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
         helper.assertTrue(Thirst.get(player) == Thirst.MAX, "thirst should start full");
