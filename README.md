@@ -12,6 +12,7 @@ Ocean survival and ship building mod for Minecraft 1.21.1 (NeoForge 21.1.x).
 - Hull rosak bila melanggar dan masa ribut. Klik setir dengan Repair Hammer (guna 1 papan = 10%).
 - Fishing Net, Rain Collector, Water Purifier, Drying Rack, Cargo Crate, Generator.
 - Pulau, platform terbiar, kapal karam dan ruins muncul di Raft World.
+- Raft World ada bar air: minum Fresh Water (+8) atau Water Bottle (+3). Tide Flask ialah ganjaran jarang dari ruins.
 
 ## Build
 GitHub Actions menjalankan `gradle build` dan `gradle runGameTestServer`.

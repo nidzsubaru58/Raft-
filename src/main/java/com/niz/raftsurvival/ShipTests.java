@@ -149,10 +149,16 @@ public class ShipTests {
         var level = helper.getLevel();
         var registry = level.registryAccess().registryOrThrow(Registries.STRUCTURE);
         for (String name : new String[] {"island", "platform", "wreck", "ruin"}) {
+            helper.assertTrue(level.getStructureManager().get(ResourceLocation.fromNamespaceAndPath(RaftSurvival.MODID,
+                    name)).isPresent(), name + " base template missing");
             var id = ResourceLocation.fromNamespaceAndPath(RaftSurvival.MODID, name);
             helper.assertTrue(registry.containsKey(id), name + " structure missing");
             var template = level.getStructureManager().get(id);
             helper.assertTrue(template.isPresent() && template.get().getSize().getX() > 0, name + " template missing");
+        }
+        for (String extra : new String[] {"island_big", "platform_camp", "wreck_galleon", "ruin_tower"}) {
+            helper.assertTrue(level.getStructureManager().get(ResourceLocation.fromNamespaceAndPath(RaftSurvival.MODID, extra))
+                    .isPresent(), extra + " template missing");
         }
         BlockPos at = helper.absolutePos(new BlockPos(2, 2, 2));
         level.getStructureManager().get(ResourceLocation.fromNamespaceAndPath(RaftSurvival.MODID, "platform"))
@@ -182,6 +188,18 @@ public class ShipTests {
         MachineBlockEntity net = (MachineBlockEntity) helper.getBlockEntity(deck.above());
         net.work();
         helper.assertTrue(!net.isEmpty(), "net on deck caught nothing");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void thirstDrainsAndRefills(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        helper.assertTrue(Thirst.get(player) == Thirst.MAX, "thirst should start full");
+        Thirst.add(player, -10);
+        Thirst.update(player, 1200);
+        helper.assertTrue(Thirst.get(player) == 9, "thirst did not drain: " + Thirst.get(player));
+        Thirst.add(player, Thirst.value(new ItemStack(RaftSurvival.FRESH_WATER.get())));
+        helper.assertTrue(Thirst.get(player) == 17, "fresh water did not refill");
         helper.succeed();
     }
 }

@@ -1,6 +1,9 @@
 package com.niz.raftsurvival;
 
 import java.util.List;
+import net.neoforged.neoforge.attachment.AttachmentType;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.flag.FeatureFlags;
@@ -95,6 +98,13 @@ public class RaftSurvival {
             new Item.Properties().food(new net.minecraft.world.food.FoodProperties.Builder()
                     .nutrition(3).saturationModifier(0.4F).alwaysEdible().build()));
 
+    public static final DeferredRegister<AttachmentType<?>> ATTACHMENTS =
+            DeferredRegister.create(NeoForgeRegistries.ATTACHMENT_TYPES, MODID);
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<Integer>> THIRST = ATTACHMENTS.register("thirst",
+            () -> AttachmentType.builder(() -> Thirst.MAX).serialize(com.mojang.serialization.Codec.INT).build());
+    public static final DeferredItem<FlaskItem> TIDE_FLASK = ITEMS.register("tide_flask",
+            () -> new FlaskItem(new Item.Properties().stacksTo(1).rarity(net.minecraft.world.item.Rarity.RARE)));
+
     static {
         MACHINES.forEach(m -> ITEMS.registerSimpleBlockItem(m.getId().getPath(), m));
         ITEMS.registerSimpleBlockItem("pipe", PIPE);
@@ -132,6 +142,11 @@ public class RaftSurvival {
         ITEMS.register(modBus);
         ENTITIES.register(modBus);
         MENUS.register(modBus);
+        ATTACHMENTS.register(modBus);
+        NeoForge.EVENT_BUS.addListener(Thirst::onTick);
+        NeoForge.EVENT_BUS.addListener(Thirst::onDrink);
+        modBus.addListener((RegisterPayloadHandlersEvent e) -> e.registrar("1").playToClient(
+                ThirstPayload.TYPE, ThirstPayload.CODEC, (payload, context) -> ThirstPayload.client = payload.value()));
         BLOCK_ENTITIES.register(modBus);
         // let Shift + right click reach the wheel even while holding an item
         NeoForge.EVENT_BUS.addListener((PlayerInteractEvent.RightClickBlock e) -> {
@@ -162,6 +177,7 @@ public class RaftSurvival {
             e.accept(HAMMER.get());
             MACHINES.forEach(m -> e.accept(m.get()));
             e.accept(FRESH_WATER.get());
+            e.accept(TIDE_FLASK.get());
             PROPELLERS.forEach(p -> e.accept(p.get()));
         }
     }
