@@ -57,7 +57,7 @@ public class RaftSurvival {
     public static final DeferredBlock<net.minecraft.world.level.block.Block> SAIL =
             BLOCKS.registerSimpleBlock("sail", BlockBehaviour.Properties.of().strength(0.8F).sound(SoundType.WOOL).noOcclusion());
     public static final DeferredItem<Item> HAMMER =
-            ITEMS.registerSimpleItem("repair_hammer", new Item.Properties().stacksTo(1))
+            ITEMS.registerSimpleItem("repair_hammer", new Item.Properties().stacksTo(1));
     public static final DeferredBlock<DriveShaftBlock> PIPE = BLOCKS.register("pipe",
             () -> new DriveShaftBlock(metal()));
     public static final List<DeferredBlock<PropellerBlock>> PROPELLERS = List.of(
