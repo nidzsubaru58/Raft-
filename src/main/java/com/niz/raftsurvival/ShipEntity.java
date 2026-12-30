@@ -474,7 +474,7 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
         }
         List<BlockPos> running = new ArrayList<>();
         for (Map.Entry<BlockPos, BlockState> e : blocks.entrySet()) {
-            if (!e.getValue().getBlock() instanceof EngineBlock || !blockData.containsKey(e.getKey())) continue;
+            if (!(e.getValue().getBlock() instanceof EngineBlock) || !blockData.containsKey(e.getKey())) continue;
             NonNullList<ItemStack> fuel = fuel(blockData.get(e.getKey()));
             if (!fuel.get(0).isEmpty() && !fuel.get(1).isEmpty()) running.add(e.getKey());
         }
@@ -495,7 +495,7 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
         }
         int oil = 0, coal = 0;
         for (Map.Entry<BlockPos, BlockState> e : blocks.entrySet()) {
-            if (!e.getValue().getBlock() instanceof EngineBlock || !blockData.containsKey(e.getKey())) continue;
+            if (!(e.getValue().getBlock() instanceof EngineBlock) || !blockData.containsKey(e.getKey())) continue;
             NonNullList<ItemStack> tank = fuel(blockData.get(e.getKey()));
             oil += tank.get(0).getCount();
             coal += tank.get(1).getCount();
