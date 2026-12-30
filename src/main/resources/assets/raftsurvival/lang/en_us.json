@@ -28,5 +28,6 @@
  "block.raftsurvival.cargo_crate": "Cargo Crate",
  "block.raftsurvival.generator": "Generator",
  "item.raftsurvival.fresh_water": "Fresh Water",
- "item.raftsurvival.tide_flask": "Tide Flask"
+ "item.raftsurvival.tide_flask": "Tide Flask",
+ "key.raftsurvival.anchor": "Turun / Angkat Anchor"
 }

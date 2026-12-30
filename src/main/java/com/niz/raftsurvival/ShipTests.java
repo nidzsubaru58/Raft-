@@ -202,4 +202,21 @@ public class ShipTests {
         helper.assertTrue(Thirst.get(player) == 17, "fresh water did not refill");
         helper.succeed();
     }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void anchorKeyAndFuelRange(GameTestHelper helper) {
+        helper.setBlock(WHEEL.offset(-1, 0, -1), RaftSurvival.ANCHOR.get());
+        helper.setBlock(WHEEL.offset(-1, 0, 1), RaftSurvival.ENGINE.get());
+        EngineBlockEntity engine = (EngineBlockEntity) helper.getBlockEntity(WHEEL.offset(-1, 0, 1));
+        engine.setItem(0, new ItemStack(RaftSurvival.OIL.get(), 3));
+        engine.setItem(1, new ItemStack(Items.COAL, 2));
+        Player player = assemble(helper);
+        helper.runAfterDelay(25, () -> {
+            ShipEntity ship = ship(helper);
+            helper.assertTrue(ship.range() == 80, "range should be 2 loads of 40, was " + ship.range());
+            AnchorPayload.handle(player);
+            helper.assertTrue(ship.isAnchored(), "anchor key did nothing");
+            helper.succeed();
+        });
+    }
 }

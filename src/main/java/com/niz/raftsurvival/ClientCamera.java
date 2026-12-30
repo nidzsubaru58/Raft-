@@ -3,6 +3,7 @@ package com.niz.raftsurvival;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
@@ -18,6 +19,7 @@ import org.lwjgl.glfw.GLFW;
 public class ClientCamera {
     private static final KeyMapping FAR = key("far", GLFW.GLFW_KEY_O);
     private static final KeyMapping NEAR = key("near", GLFW.GLFW_KEY_U);
+    private static final KeyMapping ANCHOR = key("anchor", GLFW.GLFW_KEY_R);
     private static float extra = 0;
 
     private static KeyMapping key(String name, int code) {
@@ -28,6 +30,7 @@ public class ClientCamera {
         modBus.addListener((RegisterKeyMappingsEvent e) -> {
             e.register(FAR);
             e.register(NEAR);
+            e.register(ANCHOR);
         });
         modBus.addListener((EntityRenderersEvent.RegisterRenderers e) ->
                 e.registerEntityRenderer(RaftSurvival.SHIP.get(), ShipRenderer::new));
@@ -46,6 +49,7 @@ public class ClientCamera {
         modBus.addListener((RegisterGuiLayersEvent e) -> e.registerAbove(VanillaGuiLayers.FOOD_LEVEL,
                 ResourceLocation.fromNamespaceAndPath(RaftSurvival.MODID, "thirst"), ThirstHud::render));
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> {
+            while (ANCHOR.consumeClick()) PacketDistributor.sendToServer(new AnchorPayload());
             while (FAR.consumeClick()) extra = Math.min(extra + 2, 28);
             while (NEAR.consumeClick()) extra = Math.max(extra - 2, 0);
         });

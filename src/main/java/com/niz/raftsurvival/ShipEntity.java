@@ -62,6 +62,9 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
     private static final EntityDataAccessor<Integer> COAL =
             SynchedEntityData.defineId(ShipEntity.class, EntityDataSerializers.INT);
     private float radius;
+    private static final EntityDataAccessor<Integer> RANGE =
+            SynchedEntityData.defineId(ShipEntity.class, EntityDataSerializers.INT);
+    public float hudSpeed;   // client only, blocks per second
     private static final EntityDataAccessor<Float> DAMAGE =
             SynchedEntityData.defineId(ShipEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Float> HEAT =
@@ -117,6 +120,7 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
         builder.define(ANCHORED, false);
         builder.define(OIL, 0);
         builder.define(COAL, 0);
+        builder.define(RANGE, 0);
         builder.define(DAMAGE, 0F);
         builder.define(HEAT, 0F);
         builder.define(OVERHEATED, false);
@@ -191,7 +195,7 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
         entityData.set(CREW, crew);
     }
 
-    private boolean isDriver(Entity e) {
+    boolean isDriver(Entity e) {
         return e.getStringUUID().equals(entityData.get(CREW).getString("driver"));
     }
 
@@ -210,6 +214,8 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
     public boolean isAnchored() { return entityData.get(ANCHORED); }
     public int oil() { return entityData.get(OIL); }
     public int coal() { return entityData.get(COAL); }
+    /** Blocks that can still be travelled on the fuel aboard. */
+    public int range() { return entityData.get(RANGE); }
 
     public boolean hasAnchor() {
         return blocks.values().stream().anyMatch(s -> s.is(RaftSurvival.ANCHOR.get()));
@@ -403,6 +409,7 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
         double dx = getX() - xo, dz = getZ() - zo;
         Vec3 forward = Vec3.directionFromRotation(0, getYRot());
         double moving = dx * forward.x + dz * forward.z;
+        hudSpeed += (float) (Math.hypot(dx, dz) * 20 - hudSpeed) * 0.15F;
         float turn = Mth.wrapDegrees(getYRot() - yRotO);
         wheelO = wheel;
         rollO = roll;
@@ -509,14 +516,17 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
             boost += ((PropellerBlock) blocks.get(p).getBlock()).boost;
         }
         int oil = 0, coal = 0;
+        double range = 0;
         for (Map.Entry<BlockPos, BlockState> e : blocks.entrySet()) {
             if (!(e.getValue().getBlock() instanceof EngineBlock) || !blockData.containsKey(e.getKey())) continue;
             NonNullList<ItemStack> tank = fuel(blockData.get(e.getKey()));
             oil += tank.get(0).getCount();
             coal += tank.get(1).getCount();
+            range += Math.min(tank.get(0).getCount(), tank.get(1).getCount()) * (double) engine(e.getKey()).range;
         }
         entityData.set(OIL, oil);
         entityData.set(COAL, coal);
+        entityData.set(RANGE, (int) Math.max(0, range - travelled));
         entityData.set(FUELED, !running.isEmpty());
         entityData.set(BOOST, (float) boost);
         lastPos = position();

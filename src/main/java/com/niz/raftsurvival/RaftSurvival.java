@@ -145,8 +145,13 @@ public class RaftSurvival {
         ATTACHMENTS.register(modBus);
         NeoForge.EVENT_BUS.addListener(Thirst::onTick);
         NeoForge.EVENT_BUS.addListener(Thirst::onDrink);
-        modBus.addListener((RegisterPayloadHandlersEvent e) -> e.registrar("1").playToClient(
-                ThirstPayload.TYPE, ThirstPayload.CODEC, (payload, context) -> ThirstPayload.client = payload.value()));
+        modBus.addListener((RegisterPayloadHandlersEvent e) -> {
+            var registrar = e.registrar("1");
+            registrar.playToClient(ThirstPayload.TYPE, ThirstPayload.CODEC,
+                    (payload, context) -> ThirstPayload.client = payload.value());
+            registrar.playToServer(AnchorPayload.TYPE, AnchorPayload.CODEC,
+                    (payload, context) -> AnchorPayload.handle(context.player()));
+        });
         BLOCK_ENTITIES.register(modBus);
         // let Shift + right click reach the wheel even while holding an item
         NeoForge.EVENT_BUS.addListener((PlayerInteractEvent.RightClickBlock e) -> {
