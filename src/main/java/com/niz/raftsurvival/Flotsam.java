@@ -25,7 +25,7 @@ public class Flotsam extends Entity {
     private static final EntityDataAccessor<ItemStack> ITEM =
             SynchedEntityData.defineId(Flotsam.class, EntityDataSerializers.ITEM_STACK);
     private static final int LIFE = 3600;
-    private Player hookedBy;
+    private long draggedAt = -10;
 
     public Flotsam(EntityType<?> type, Level level) {
         super(type, level);
@@ -35,28 +35,8 @@ public class Flotsam extends Entity {
     void setItem(ItemStack stack) { entityData.set(ITEM, stack); }
     public boolean isCrate() { return item().is(RaftSurvival.MACHINES.get(MachineKind.CARGO_CRATE.ordinal()).asItem()); }
 
-    void hook(Player player) { hookedBy = player; }
-
-    /** Flies to whoever threw the hook, with a line of sparks as the rope. */
-    private void reel() {
-        if (!hookedBy.isAlive() || hookedBy.level() != level() || distanceTo(hookedBy) > GrapplingHookItem.RANGE * 2) {
-            hookedBy = null;
-            return;
-        }
-        var to = hookedBy.position().add(0, 0.8, 0).subtract(position());
-        if (to.length() < 1.2) {
-            collect(hookedBy);
-            return;
-        }
-        setPos(position().add(to.normalize().scale(0.6)));
-        if (level() instanceof net.minecraft.server.level.ServerLevel server) {
-            var hand = hookedBy.position().add(0, 1.1, 0);
-            for (double t = 0; t < 1; t += 0.1) {
-                var p = hand.lerp(position().add(0, 0.3, 0), t);
-                server.sendParticles(net.minecraft.core.particles.ParticleTypes.CRIT, p.x, p.y, p.z, 1, 0, 0, 0, 0);
-            }
-        }
-    }
+    /** A hook is pulling this along, so it does not drift on its own. */
+    void dragged() { draggedAt = level().getGameTime(); }
 
     static ItemStack randomFind(RandomSource random) {
         if (random.nextInt(6) == 0) {
@@ -88,13 +68,10 @@ public class Flotsam extends Entity {
     public void tick() {
         super.tick();
         if (level().isClientSide) return;
-        if (hookedBy == null && (tickCount > LIFE || !level().getFluidState(blockPosition().below()).is(net.minecraft.tags.FluidTags.WATER)
-                && !level().getFluidState(blockPosition()).is(net.minecraft.tags.FluidTags.WATER))) {
+        if (level().getGameTime() - draggedAt <= 1) return;
+        if (tickCount > LIFE || !level().getFluidState(blockPosition().below()).is(net.minecraft.tags.FluidTags.WATER)
+                && !level().getFluidState(blockPosition()).is(net.minecraft.tags.FluidTags.WATER)) {
             discard();
-            return;
-        }
-        if (hookedBy != null) {
-            reel();
             return;
         }
         var way = Drift.current(level().getGameTime());
@@ -111,7 +88,7 @@ public class Flotsam extends Entity {
         }
     }
 
-    private void collect(Player player) {
+    void collect(Player player) {
         if (level().isClientSide || isRemoved() || item().isEmpty()) return;
         List<ItemStack> loot = isCrate() ? crateLoot(random) : List.of(item().copy());
         for (ItemStack stack : loot) {

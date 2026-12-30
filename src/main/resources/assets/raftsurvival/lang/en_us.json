@@ -48,5 +48,7 @@
  "block.raftsurvival.mast": "Mast",
  "block.raftsurvival.fuel_tank": "Fuel Tank",
  "block.raftsurvival.bilge_pump": "Bilge Pump",
- "item.raftsurvival.sextant": "Sextant"
+ "item.raftsurvival.sextant": "Sextant",
+ "key.raftsurvival.waves": "Ocean Waves On/Off",
+ "entity.raftsurvival.hook": "Grappling Hook"
 }

@@ -310,7 +310,14 @@ public class ShipTests {
         thing.setItem(new ItemStack(RaftSurvival.PLASTIC.get()));
         thing.setPos(from.add(0, 0, 4));
         helper.getLevel().addFreshEntity(thing);
-        thing.hook(player);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(RaftSurvival.HOOK.get()));
+        // a gentle throw: it falls short, comes back, and must bring the plastic along
+        player.setYRot(0);
+        player.setXRot(0);
+        HookEntity hook = new HookEntity(RaftSurvival.HOOK_ENTITY.get(), helper.getLevel());
+        hook.launch(player, 0);
+        hook.setPos(thing.position());
+        helper.getLevel().addFreshEntity(hook);
         helper.succeedWhen(() -> helper.assertTrue(
                 player.getInventory().countItem(RaftSurvival.PLASTIC.get()) == 1, "not reeled in yet"));
     }

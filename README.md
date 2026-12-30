@@ -20,5 +20,8 @@ Ocean survival and ship building mod for Minecraft 1.21.1 (NeoForge 21.1.x).
 - Bocor: berlaku bila melanggar atau ribut. Klik setir / Bilge Pump dengan Repair Hammer untuk tampal. Klik Bilge Pump untuk pam; kalau disambung paip ke engine yang ada fuel, pam sendiri. Air 100% = tenggelam.
 - Sextant (klik kanan): posisi, pulau dan kapal karam terdekat. Spyglass: nampak pulau / wreck di arah pandangan. Compass dipegang: jalur kompas.
 
+- Ombak kecil dan besar nampak di laut (lebih besar masa hujan / ribut). Tekan K untuk on / off.
+- Grappling Hook: tahan klik kanan, lepas untuk baling. Ia balik sendiri dan tarik barang yang kena. Klik kanan lagi untuk tarik awal.
+
 ## Build
 GitHub Actions menjalankan `gradle build` dan `gradle runGameTestServer`.

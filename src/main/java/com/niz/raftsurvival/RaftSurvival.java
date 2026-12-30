@@ -104,6 +104,10 @@ public class RaftSurvival {
             () -> EntityType.Builder.<Flotsam>of(Flotsam::new, MobCategory.MISC)
                     .sized(0.8F, 0.6F).clientTrackingRange(6).updateInterval(1).build("flotsam"));
 
+    public static final DeferredHolder<EntityType<?>, EntityType<HookEntity>> HOOK_ENTITY = ENTITIES.register("hook",
+            () -> EntityType.Builder.<HookEntity>of(HookEntity::new, MobCategory.MISC).noSave()
+                    .sized(0.4F, 0.4F).clientTrackingRange(6).updateInterval(1).build("hook"));
+
     public static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, MODID);
     public static final DeferredHolder<MenuType<?>, MenuType<HelmMenu>> HELM = MENUS.register("helm",
             () -> new MenuType<>(HelmMenu::new, FeatureFlags.DEFAULT_FLAGS));
