@@ -93,7 +93,8 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
     private int lerpSteps;
     private double lerpX, lerpY, lerpZ;
 
-    private static final Set<ShipEntity> LOADED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    // a list, not a set: the client and server copy of a ship share an id and would count as one
+    private static final List<ShipEntity> LOADED = new java.util.concurrent.CopyOnWriteArrayList<>();
     private final Map<BlockPos, ShipContainer> containers = new HashMap<>();
 
     @Override
@@ -105,7 +106,7 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
     @Override
     public void onRemovedFromLevel() {
         super.onRemovedFromLevel();
-        LOADED.remove(this);
+        LOADED.removeIf(s -> s == this);
     }
 
     static List<ShipEntity> on(Level level) {
@@ -172,6 +173,17 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
         Vec3 down = Entity.collideBoundingBox(self, new Vec3(0, -up.y, 0), box.move(up), self.level(), decks);
         Vec3 stepped = up.add(down);
         return stepped.horizontalDistanceSqr() > done.horizontalDistanceSqr() ? stepped : done;
+    }
+
+    /** The assembled ship whose blocks overlap this box, or null. */
+    static ShipEntity touching(Level level, net.minecraft.world.phys.AABB area) {
+        List<net.minecraft.world.phys.shapes.VoxelShape> found = new ArrayList<>();
+        for (ShipEntity ship : on(level)) {
+            if (!ship.reach().intersects(area)) continue;
+            ship.boxes(ship.position(), ship.getYRot(), area, found);
+            if (!found.isEmpty()) return ship;
+        }
+        return null;
     }
 
     private net.minecraft.world.phys.AABB reach() {

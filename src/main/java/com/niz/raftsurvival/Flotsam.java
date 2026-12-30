@@ -68,8 +68,16 @@ public class Flotsam extends Entity {
         }
         var way = Drift.current(level().getGameTime());
         var next = position().add(way.getStepX() * 0.04, 0, way.getStepZ() * 0.04);
-        // bumping into a raft or the shore just stops it, so it can be grabbed
-        if (level().noCollision(this, getBoundingBox().move(next.subtract(position())))) setPos(next.x, next.y, next.z);
+        // bumping into a raft, a ship or the shore just stops it, so it can be grabbed
+        var ahead = getBoundingBox().move(next.subtract(position()));
+        ShipEntity ship = ShipEntity.touching(level(), ahead);
+        if (ship == null) {
+            if (level().noCollision(this, ahead)) setPos(next.x, next.y, next.z);
+        } else if (ShipEntity.touching(level(), getBoundingBox()) == ship) {
+            // the ship sailed into it: shove it out to the side
+            var away = position().subtract(ship.position()).multiply(1, 0, 1).normalize().scale(0.15);
+            setPos(position().add(away));
+        }
     }
 
     private void collect(Player player) {
