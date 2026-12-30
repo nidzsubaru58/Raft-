@@ -1,0 +1,23 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "pattern": [
+  "GIG",
+  "IEI",
+  "GIG"
+ ],
+ "key": {
+  "G": {
+   "item": "minecraft:gold_ingot"
+  },
+  "I": {
+   "item": "minecraft:iron_ingot"
+  },
+  "E": {
+   "item": "raftsurvival:engine"
+  }
+ },
+ "result": {
+  "id": "raftsurvival:engine_mk2",
+  "count": 1
+ }
+}

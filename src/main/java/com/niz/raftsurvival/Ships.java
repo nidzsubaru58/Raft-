@@ -31,7 +31,11 @@ public class Ships {
             return;
         }
         long floaters = blocks.stream().filter(p -> level.getBlockState(p).is(RaftSurvival.FLOATER.get())).count();
-        boolean sinking = floaters < floatersNeeded(blocks.size());
+        // iron is heavy: it counts three times towards the floater requirement
+        int iron = (int) blocks.stream().filter(p -> level.getBlockState(p).is(RaftSurvival.IRON_HULL.get())).count();
+        int weight = blocks.size() + 2 * iron;
+        int damage = level.getBlockState(wheel).getValue(SteeringWheelBlock.DAMAGE);
+        boolean sinking = floaters < floatersNeeded(weight) || damage >= 10;
         int sunk = level.getBlockState(wheel).getValue(SteeringWheelBlock.SUNK);
 
         ShipEntity ship = new ShipEntity(RaftSurvival.SHIP.get(), level);
@@ -66,10 +70,11 @@ public class Ships {
             level.setBlock(p, p.getY() < WATER_LINE ? Blocks.WATER.defaultBlockState() : Blocks.AIR.defaultBlockState(), FLAGS);
         }
         ship.setFloating(wheel.getY() + sunk, sinking);
+        ship.setDamage(damage * 10);
         level.addFreshEntity(ship);
         player.startRiding(ship, true);
         for (LivingEntity e : crew) e.startRiding(ship, true);
-        say(player, sinking ? "Kapal tenggelam! Floater " + floaters + "/" + floatersNeeded(blocks.size())
+        say(player, damage >= 10 ? "Hull rosak teruk! Repair dengan Repair Hammer" : sinking ? "Kapal tenggelam! Floater " + floaters + "/" + floatersNeeded(weight)
                 : "WASD untuk jalan, Shift untuk turun");
     }
 

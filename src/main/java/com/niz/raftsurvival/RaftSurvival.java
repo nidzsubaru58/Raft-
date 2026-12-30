@@ -42,7 +42,22 @@ public class RaftSurvival {
     public static final DeferredBlock<SteeringWheelBlock> WHEEL = BLOCKS.register("steering_wheel",
             () -> new SteeringWheelBlock(wood().noOcclusion()));
     public static final DeferredBlock<EngineBlock> ENGINE = BLOCKS.register("engine",
-            () -> new EngineBlock(BlockBehaviour.Properties.of().strength(3.5F).sound(SoundType.METAL)));
+            () -> new EngineBlock(engineProps(), 0, 40, 0.06F));
+    public static final DeferredBlock<EngineBlock> ENGINE_MK2 = BLOCKS.register("engine_mk2",
+            () -> new EngineBlock(engineProps(), 0.05, 70, 0.045F));
+    public static final DeferredBlock<EngineBlock> ENGINE_MK3 = BLOCKS.register("engine_mk3",
+            () -> new EngineBlock(engineProps(), 0.10, 110, 0.03F));
+    public static final DeferredBlock<net.minecraft.world.level.block.Block> REINFORCED =
+            BLOCKS.registerSimpleBlock("reinforced_planks", BlockBehaviour.Properties.of().strength(4.0F).sound(SoundType.WOOD));
+    public static final DeferredBlock<net.minecraft.world.level.block.Block> IRON_HULL =
+            BLOCKS.registerSimpleBlock("iron_hull", BlockBehaviour.Properties.of().strength(6.0F, 9.0F).sound(SoundType.METAL));
+    public static final DeferredBlock<net.minecraft.world.level.block.TransparentBlock> WINDOW =
+            BLOCKS.register("ship_window", () -> new net.minecraft.world.level.block.TransparentBlock(
+                    BlockBehaviour.Properties.of().strength(1.0F).sound(SoundType.GLASS).noOcclusion()));
+    public static final DeferredBlock<net.minecraft.world.level.block.Block> SAIL =
+            BLOCKS.registerSimpleBlock("sail", BlockBehaviour.Properties.of().strength(0.8F).sound(SoundType.WOOL).noOcclusion());
+    public static final DeferredItem<Item> HAMMER =
+            ITEMS.registerSimpleItem("repair_hammer", new Item.Properties().stacksTo(1))
     public static final DeferredBlock<DriveShaftBlock> PIPE = BLOCKS.register("pipe",
             () -> new DriveShaftBlock(metal()));
     public static final List<DeferredBlock<PropellerBlock>> PROPELLERS = List.of(
@@ -66,13 +81,19 @@ public class RaftSurvival {
             DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, MODID);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<EngineBlockEntity>> ENGINE_ENTITY =
             BLOCK_ENTITIES.register("engine",
-                    () -> BlockEntityType.Builder.of(EngineBlockEntity::new, ENGINE.get()).build(null));
+                    () -> BlockEntityType.Builder.of(EngineBlockEntity::new, ENGINE.get(), ENGINE_MK2.get(), ENGINE_MK3.get()).build(null));
     public static final DeferredHolder<MenuType<?>, MenuType<EngineMenu>> ENGINE_MENU = MENUS.register("engine",
             () -> new MenuType<>(EngineMenu::new, FeatureFlags.DEFAULT_FLAGS));
 
     static {
         ITEMS.registerSimpleBlockItem("pipe", PIPE);
         ITEMS.registerSimpleBlockItem("anchor", ANCHOR);
+        ITEMS.registerSimpleBlockItem("engine_mk2", ENGINE_MK2);
+        ITEMS.registerSimpleBlockItem("engine_mk3", ENGINE_MK3);
+        ITEMS.registerSimpleBlockItem("reinforced_planks", REINFORCED);
+        ITEMS.registerSimpleBlockItem("iron_hull", IRON_HULL);
+        ITEMS.registerSimpleBlockItem("ship_window", WINDOW);
+        ITEMS.registerSimpleBlockItem("sail", SAIL);
         PROPELLERS.forEach(p -> ITEMS.registerSimpleBlockItem(p.getId().getPath(), p));
         ITEMS.registerSimpleBlockItem("steering_wheel", WHEEL);
         ITEMS.registerSimpleBlockItem("engine", ENGINE);
@@ -81,6 +102,10 @@ public class RaftSurvival {
 
     private static DeferredBlock<PropellerBlock> propeller(String size, double boost) {
         return BLOCKS.register("propeller_" + size, () -> new PropellerBlock(metal().noOcclusion(), boost));
+    }
+
+    private static BlockBehaviour.Properties engineProps() {
+        return BlockBehaviour.Properties.of().strength(3.5F).sound(SoundType.METAL);
     }
 
     private static BlockBehaviour.Properties metal() {
@@ -117,6 +142,13 @@ public class RaftSurvival {
             e.accept(OIL.get());
             e.accept(PIPE.get());
             e.accept(ANCHOR.get());
+            e.accept(ENGINE_MK2.get());
+            e.accept(ENGINE_MK3.get());
+            e.accept(REINFORCED.get());
+            e.accept(IRON_HULL.get());
+            e.accept(WINDOW.get());
+            e.accept(SAIL.get());
+            e.accept(HAMMER.get());
             PROPELLERS.forEach(p -> e.accept(p.get()));
         }
     }

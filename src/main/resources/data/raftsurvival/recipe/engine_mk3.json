@@ -1,0 +1,23 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "pattern": [
+  "DID",
+  "IEI",
+  "DID"
+ ],
+ "key": {
+  "D": {
+   "item": "minecraft:diamond"
+  },
+  "I": {
+   "item": "minecraft:iron_block"
+  },
+  "E": {
+   "item": "raftsurvival:engine_mk2"
+  }
+ },
+ "result": {
+  "id": "raftsurvival:engine_mk3",
+  "count": 1
+ }
+}

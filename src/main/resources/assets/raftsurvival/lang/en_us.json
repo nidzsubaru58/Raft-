@@ -13,5 +13,12 @@
  "block.raftsurvival.propeller_large": "Propeller Besar",
  "block.raftsurvival.propeller_huge": "Propeller Sangat Besar",
  "block.raftsurvival.propeller_huge_plus": "Propeller Sangat Besar+",
- "block.raftsurvival.anchor": "Anchor"
+ "block.raftsurvival.anchor": "Anchor",
+ "block.raftsurvival.engine_mk2": "Engine Mk2",
+ "block.raftsurvival.engine_mk3": "Engine Mk3",
+ "block.raftsurvival.reinforced_planks": "Reinforced Planks",
+ "block.raftsurvival.iron_hull": "Iron Hull",
+ "block.raftsurvival.ship_window": "Ship Window",
+ "block.raftsurvival.sail": "Sail",
+ "item.raftsurvival.repair_hammer": "Repair Hammer"
 }

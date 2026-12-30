@@ -22,6 +22,8 @@ public final class ShipHud {
                 "Kompas: " + POINTS[heading] + " (" + Mth.floor(Mth.positiveModulo(ship.getYRot(), 360)) + ")",
                 "XYZ: " + Mth.floor(ship.getX()) + " " + Mth.floor(ship.getY()) + " " + Mth.floor(ship.getZ()),
                 "Oil: " + ship.oil() + "  Coal: " + ship.coal(),
+                "Hull: " + Math.round(100 - ship.damage()) + "%",
+                "Enjin: " + (ship.overheated() ? "TERLALU PANAS" : "panas " + Math.round(ship.heat()) + "%"),
                 ship.isAnchored() ? "Anchor: diturunkan" : storm > 0.2F ? "RIBUT! Ombak kuat" : "Laut tenang"
         };
         g.fill(4, 4, 134, 8 + lines.length * 11, 0x90000000);

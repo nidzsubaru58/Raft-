@@ -12,8 +12,15 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 
 public class EngineBlock extends Block implements EntityBlock {
-    public EngineBlock(Properties properties) {
+    public final double boost;
+    public final int range;   // blocks travelled per Oil + coal
+    public final float heat;  // heat per tick at full throttle
+
+    public EngineBlock(Properties properties, double boost, int range, float heat) {
         super(properties);
+        this.boost = boost;
+        this.range = range;
+        this.heat = heat;
     }
 
     @Override

@@ -26,7 +26,7 @@ public class HelmMenu extends AbstractContainerMenu {
     private final ContainerData data;
 
     public HelmMenu(int id, Inventory inventory) {
-        this(id, null, null, new SimpleContainerData(8));
+        this(id, null, null, new SimpleContainerData(9));
     }
 
     private HelmMenu(int id, BlockPos wheel, ShipEntity ship, ContainerData data) {
@@ -39,17 +39,19 @@ public class HelmMenu extends AbstractContainerMenu {
 
     public static void open(Player player, BlockPos wheel, ShipEntity ship) {
         if (!(player.level() instanceof ServerLevel level)) return;
-        SimpleContainerData data = new SimpleContainerData(8);
+        SimpleContainerData data = new SimpleContainerData(9);
         List<BlockState> states = new ArrayList<>();
         List<CompoundTag> engines = new ArrayList<>();
         if (ship != null) {
             states.addAll(ship.blocks().values());
             ship.blockData().forEach((pos, tag) -> {
-                if (ship.blocks().get(pos).is(RaftSurvival.ENGINE.get())) engines.add(tag);
+                if (ship.blocks().get(pos).getBlock() instanceof EngineBlock) engines.add(tag);
             });
             data.set(3, 1);
+            data.set(8, Math.round(ship.damage()));
             data.set(7, ship.isAnchored() ? 1 : 0);
         } else {
+            data.set(8, level.getBlockState(wheel).getValue(SteeringWheelBlock.DAMAGE) * 10);
             Set<BlockPos> found = Ships.scan(level, wheel);
             if (found != null) {
                 for (BlockPos p : found) {
@@ -83,6 +85,7 @@ public class HelmMenu extends AbstractContainerMenu {
     public int coal() { return data.get(4); }
     public int propellers() { return data.get(5); }
     public boolean hasAnchor() { return data.get(6) == 1; }
+    public int hull() { return 100 - data.get(8); }
     public boolean anchored() { return data.get(7) == 1; }
 
     @Override

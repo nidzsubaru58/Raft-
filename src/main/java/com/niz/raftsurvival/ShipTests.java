@@ -101,4 +101,23 @@ public class ShipTests {
             helper.succeed();
         });
     }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void damageIsKeptAndRepaired(GameTestHelper helper) {
+        Player player = assemble(helper);
+        helper.runAfterDelay(5, () -> ship(helper).setDamage(30));
+        helper.runAfterDelay(10, player::stopRiding);
+        helper.runAfterDelay(20, () -> {
+            for (BlockPos p : BlockPos.betweenClosed(WHEEL.offset(-4, -1, -4), WHEEL.offset(4, 3, 4))) {
+                var state = helper.getBlockState(p);
+                if (!state.is(RaftSurvival.WHEEL.get())) continue;
+                helper.assertTrue(state.getValue(SteeringWheelBlock.DAMAGE) == 3, "damage was not saved");
+                SteeringWheelBlock.repair(helper.getLevel(), helper.absolutePos(p), state, player);
+                helper.assertTrue(helper.getBlockState(p).getValue(SteeringWheelBlock.DAMAGE) == 2, "repair failed");
+                helper.succeed();
+                return;
+            }
+            helper.fail("wheel not found");
+        });
+    }
 }
