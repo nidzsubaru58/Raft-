@@ -189,13 +189,17 @@ public class RaftSurvival {
         RAILINGS.forEach(r -> ITEMS.registerSimpleBlockItem(r.getId().getPath(), r));
     }
 
+    /** A 3x4 oak deck between two spruce logs, which stick out one block behind and two in front. */
     static void buildStarterRaft(ServerLevel level, BlockPos centre) {
-        var planks = List.of(Blocks.OAK_PLANKS, Blocks.SPRUCE_PLANKS, Blocks.BIRCH_PLANKS, Blocks.JUNGLE_PLANKS,
-                Blocks.ACACIA_PLANKS, Blocks.DARK_OAK_PLANKS);
+        var log = Blocks.SPRUCE_LOG.defaultBlockState().setValue(
+                net.minecraft.world.level.block.RotatedPillarBlock.AXIS, net.minecraft.core.Direction.Axis.Z);
+        for (int z = -3; z <= 3; z++) {
+            level.setBlockAndUpdate(centre.offset(-2, 0, z), log);
+            level.setBlockAndUpdate(centre.offset(2, 0, z), log);
+        }
         for (int x = -1; x <= 1; x++) {
-            for (int z = -2; z <= 2; z++) {
-                level.setBlockAndUpdate(centre.offset(x, 0, z),
-                        planks.get(level.random.nextInt(planks.size())).defaultBlockState());
+            for (int z = -2; z <= 1; z++) {
+                level.setBlockAndUpdate(centre.offset(x, 0, z), Blocks.OAK_PLANKS.defaultBlockState());
             }
         }
     }
@@ -297,7 +301,7 @@ public class RaftSurvival {
         }
     }
 
-    // Raft World: a bare 3x5 raft of mixed planks the first time a player joins
+    // Raft World: a small bare raft the first time a player joins, with nothing in the pockets
     private static void firstJoin(PlayerEvent.PlayerLoggedInEvent e) {
         if (!(e.getEntity() instanceof ServerPlayer player)) return;
         ServerLevel level = player.serverLevel();
@@ -312,9 +316,6 @@ public class RaftSurvival {
         } else if (!level.getBlockState(c).is(net.minecraft.tags.BlockTags.PLANKS)) {
             return;
         }
-        // no wheel on the raft, but one in the pocket for when it is time to sail
-        player.getInventory().add(new net.minecraft.world.item.ItemStack(WHEEL.get()));
-        player.getInventory().add(new net.minecraft.world.item.ItemStack(GUIDE.get()));
         player.teleportTo(c.getX() + 0.5, 63, c.getZ() + 0.5);
         saved.putBoolean("raftsurvival_started", true);
         player.getPersistentData().put(Player.PERSISTED_NBT_TAG, saved);
