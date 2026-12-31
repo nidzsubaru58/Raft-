@@ -288,8 +288,10 @@ final class WorldBuild {
                 if (y > 63) put(new BlockPos(pos.getX(), y, pos.getZ()), i % 3 == 0
                         ? Blocks.SPRUCE_TRAPDOOR.defaultBlockState() : Blocks.OAK_SLAB.defaultBlockState());
             }
+            shore(island, f);
             return;
         }
+        shore(island, f);
 
         // chimney with smoke
         for (int up = 1; up <= 10; up++) set(f.at(2, up, -2).getX(), at.getY() + up, f.at(2, up, -2).getZ(), Blocks.COBBLESTONE);
@@ -306,6 +308,25 @@ final class WorldBuild {
         // only every other house has a chest
         if (number % 2 == 0) chest(f.at(-3, 1, -2), loot("island_house"), false);
         if (number == 0) dock(island, f, wood);
+    }
+
+    /** Palms, rocks and washed-up barrels around a house. */
+    private void shore(WorldPlan.Island island, Frame f) {
+        int[][] palms = {{-9, -2}, {-8, -7}, {9, -3}, {7, -8}, {-10, 6}};
+        for (int i = 0; i < palms.length; i++) {
+            BlockPos p = f.at(palms[i][0], 0, palms[i][1]);
+            int y = WorldPlan.top(seed, List.of(island), p.getX(), p.getZ()) + 1;
+            if (y > 63) palm(new BlockPos(p.getX(), y, p.getZ()), 6 + i % 4);
+        }
+        int[][] rocks = {{-7, 3}, {-8, 4}, {-7, 4}, {8, 1}, {8, 2}, {9, 2}, {7, 7}};
+        for (int i = 0; i < rocks.length; i++) {
+            BlockPos p = f.at(rocks[i][0], 0, rocks[i][1]);
+            int y = WorldPlan.top(seed, List.of(island), p.getX(), p.getZ()) + 1;
+            set(p.getX(), y, p.getZ(), i % 2 == 0 ? Blocks.ANDESITE : Blocks.COBBLESTONE);
+            if (i % 3 == 0) set(p.getX(), y + 1, p.getZ(), Blocks.STONE);
+        }
+        BlockPos p = f.at(-5, 0, 8);
+        set(p.getX(), WorldPlan.top(seed, List.of(island), p.getX(), p.getZ()) + 1, p.getZ(), Blocks.BARREL);
     }
 
     private double rot(BlockPos pos, int salt) {
@@ -568,7 +589,9 @@ final class WorldBuild {
                     hull(ship, f, c, yard, a + 1, log.setValue(BlockStateProperties.AXIS, right.getAxis()));
                 }
                 for (int up = from; up < yard; up++) {
-                    for (int c = -width; c <= width; c++) {
+                    // narrower at the head and foot, so the canvas looks filled with wind
+                    int cloth = up == from || up == yard - 1 ? width - 1 : width;
+                    for (int c = -cloth; c <= cloth; c++) {
                         boolean belly = Math.abs(c) < width - 1 && up > from && up < yard - 1;
                         hull(ship, f, c, up, a + (belly ? 2 : 1), Math.abs(c) <= 0 ? stripe : sail);
                     }
