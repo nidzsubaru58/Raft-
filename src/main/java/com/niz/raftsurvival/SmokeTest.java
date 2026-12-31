@@ -45,7 +45,12 @@ final class SmokeTest {
             }
             boolean water = level.getBlockState(new BlockPos(0, 30, 0)).is(Blocks.WATER);
             LOG.info("SMOKE island variant={} marks={} built={} water={}", island.variant(), marks.size(), built, water);
-            if (built && ships && water && !marks.isEmpty()) LOG.info("SMOKE OK");
+            var sets = level.getChunkSource().getGeneratorState().possibleStructureSets().stream()
+                    .map(h -> h.unwrapKey().map(k -> k.location().toString()).orElse("?")).toList();
+            LOG.info("SMOKE structure sets {}", sets);
+            boolean open = sets.contains("minecraft:shipwrecks") && sets.contains("minecraft:ocean_ruins")
+                    && !sets.contains("minecraft:ocean_monuments");
+            if (built && ships && water && open && !marks.isEmpty()) LOG.info("SMOKE OK");
             else LOG.error("SMOKE FAIL something is missing");
         } catch (Exception e) {
             LOG.error("SMOKE FAIL", e);
