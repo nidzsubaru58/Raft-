@@ -246,6 +246,31 @@ public class ShipTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 100)
+    public static void buildAndBreakOnAssembledShip(GameTestHelper helper) {
+        Player player = assemble(helper);
+        helper.runAfterDelay(10, () -> {
+            ShipEntity ship = ship(helper);
+            BlockPos deck = ship.blocks().keySet().stream()
+                    .filter(p -> ship.blocks().get(p).is(Blocks.CHEST)).findFirst().orElseThrow();
+            var at = ship.toWorld(deck.getX(), deck.getY() + 3, deck.getZ());
+            player.setPos(at.x, at.y, at.z);
+            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.BARREL, 2));
+            int before = ship.blocks().size();
+            ship.placeBlock(player, deck, net.minecraft.core.Direction.UP);
+            helper.assertTrue(ship.blocks().size() == before + 1, "block was not placed");
+            helper.assertTrue(ship.blockData().containsKey(deck.above()), "barrel has no storage");
+            ship.breakBlock(player, deck.above());
+            helper.assertTrue(ship.blocks().size() == before, "block was not broken");
+            ship.placeBlock(player, deck, net.minecraft.core.Direction.UP);
+            ship.disassemble();
+            boolean barrel = BlockPos.betweenClosedStream(WHEEL.offset(-5, -2, -5), WHEEL.offset(5, 4, 5))
+                    .anyMatch(p -> helper.getBlockState(p).is(Blocks.BARREL));
+            helper.assertTrue(barrel, "placed block was lost on disassembly");
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
     public static void thirstDrainsAndRefills(GameTestHelper helper) {
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
         helper.assertTrue(Thirst.get(player) == Thirst.MAX, "thirst should start full");

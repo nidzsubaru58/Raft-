@@ -245,6 +245,10 @@ public class RaftSurvival {
             registrar.playToClient(NavPayload.TYPE, NavPayload.CODEC, (payload, context) -> payload.receive());
             registrar.playToServer(AnchorPayload.TYPE, AnchorPayload.CODEC,
                     (payload, context) -> AnchorPayload.handle(context.player()));
+            registrar.playToServer(ShipEditPayload.TYPE, ShipEditPayload.CODEC,
+                    (payload, context) -> payload.handle(context.player()));
+            registrar.playToClient(ShipBlockPayload.TYPE, ShipBlockPayload.CODEC,
+                    (payload, context) -> payload.apply(context.player()));
             registrar.playToServer(ShipUsePayload.TYPE, ShipUsePayload.CODEC,
                     (payload, context) -> payload.handle(context.player()));
         });

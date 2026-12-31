@@ -11,7 +11,7 @@ import net.minecraft.world.entity.player.Player;
 public class ShipContainer extends SimpleContainer {
     private final ShipEntity ship;
     private final BlockPos rel;
-    private boolean loading;
+    private boolean loading, gone;
 
     ShipContainer(ShipEntity ship, BlockPos rel, int size) {
         super(size);
@@ -31,10 +31,16 @@ public class ShipContainer extends SimpleContainer {
         loading = false;
     }
 
+    /** The block was broken off: empty the open menu and never write back. */
+    void detach() {
+        gone = true;
+        clearContent();
+    }
+
     @Override
     public void setChanged() {
         super.setChanged();
-        if (loading || ship.isRemoved()) return;
+        if (loading || gone || ship.isRemoved()) return;
         CompoundTag tag = ship.blockData().get(rel);
         tag.remove("Items");
         ContainerHelper.saveAllItems(tag, getItems(), ship.level().registryAccess());
@@ -42,6 +48,6 @@ public class ShipContainer extends SimpleContainer {
 
     @Override
     public boolean stillValid(Player player) {
-        return !ship.isRemoved() && player.distanceToSqr(ship.toWorld(rel.getX(), rel.getY() + 0.5, rel.getZ())) < 64;
+        return !gone && !ship.isRemoved() && player.distanceToSqr(ship.toWorld(rel.getX(), rel.getY() + 0.5, rel.getZ())) < 64;
     }
 }

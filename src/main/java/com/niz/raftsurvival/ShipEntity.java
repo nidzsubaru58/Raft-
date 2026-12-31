@@ -292,6 +292,136 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
         }
     }
 
+    // ---- building on an assembled ship
+
+    /** Which face of the picked block the look ray came in through. */
+    Direction face(Vec3 eye, Vec3 look, double limit, BlockPos cell) {
+        BlockPos before = null;
+        for (double d = 0; d <= limit; d += 0.05) {
+            Vec3 at = toShip(position(), getYRot(), eye.add(look.scale(d)));
+            BlockPos now = BlockPos.containing(at.x + 0.5, at.y, at.z + 0.5);
+            if (now.equals(cell)) break;
+            before = now;
+        }
+        if (before == null) return Direction.UP;
+        BlockPos off = before.subtract(cell);
+        return Direction.getNearest(off.getX(), off.getY(), off.getZ());
+    }
+
+    private boolean mayEdit(Player player, BlockPos rel) {
+        return !isRemoved() && !player.isSpectator() && player.mayBuild()
+                && player.distanceToSqr(toWorld(rel.getX(), rel.getY() + 0.5, rel.getZ())) <= 64;
+    }
+
+    /** Things that take two cells, a second wheel, and boxes that carry their contents stay off. */
+    static boolean buildable(Block block) {
+        return block != RaftSurvival.WHEEL.get()
+                && !(block instanceof net.minecraft.world.level.block.DoorBlock)
+                && !(block instanceof net.minecraft.world.level.block.BedBlock)
+                && !(block instanceof net.minecraft.world.level.block.DoublePlantBlock)
+                && !(block instanceof net.minecraft.world.level.block.ShulkerBoxBlock);
+    }
+
+    /** Places the block in the player's main hand against a face of one of the ship's blocks (server side). */
+    void placeBlock(Player player, BlockPos on, Direction face) {
+        var stack = player.getMainHandItem();
+        if (!blocks.containsKey(on) || !(stack.getItem() instanceof net.minecraft.world.item.BlockItem item)) return;
+        BlockPos rel = on.relative(face);
+        if (blocks.containsKey(rel) || !mayEdit(player, rel) || !buildable(item.getBlock())) return;
+        Vec3 middle = toWorld(rel.getX(), rel.getY() + 0.5, rel.getZ());
+        if (!Ships.isOpen(level().getBlockState(BlockPos.containing(middle)))
+                || !level().getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,
+                        net.minecraft.world.phys.AABB.ofSize(middle, 0.8, 0.8, 0.8)).isEmpty()) {
+            player.displayClientMessage(Component.literal("Tak muat di situ"), true);
+            return;
+        }
+        Vec3 look = toShip(position(), getYRot(), position().add(player.getLookAngle()));
+        BlockState state = connect(rel, oriented(item.getBlock(), Direction.getNearest(look.x, 0, look.z), face));
+        if (state.getBlock() instanceof net.minecraft.world.level.block.EntityBlock holder) {
+            BlockEntity be = holder.newBlockEntity(BlockPos.ZERO, state);
+            if (be != null) blockData.put(rel, be.saveWithFullMetadata(level().registryAccess()));
+        }
+        update(rel, state);
+        var sound = state.getSoundType();
+        level().playSound(null, BlockPos.containing(middle), sound.getPlaceSound(), SoundSource.BLOCKS, 1.0F, 0.8F);
+        if (!player.getAbilities().instabuild) stack.shrink(1);
+    }
+
+    /** Takes a block off the ship, with whatever was stored in it (server side). */
+    void breakBlock(Player player, BlockPos rel) {
+        BlockState state = blocks.get(rel);
+        if (state == null || !mayEdit(player, rel)) return;
+        if (state.is(RaftSurvival.WHEEL.get()) || blocks.size() == 1) {
+            player.displayClientMessage(Component.literal("Stereng tak boleh dipecahkan masa kapal terpasang"), true);
+            return;
+        }
+        CompoundTag tag = blockData.get(rel);
+        // a loot chest that has not been opened keeps its loot until the ship is taken apart
+        if (tag != null && tag.contains("LootTable")) return;
+        Vec3 middle = toWorld(rel.getX(), rel.getY() + 0.5, rel.getZ());
+        ShipContainer container = containers.remove(rel);
+        if (container != null) container.detach();
+        List<ItemStack> drops = new ArrayList<>();
+        if (tag != null) drops.addAll(items(tag, 27));
+        if (!player.getAbilities().instabuild) drops.add(new ItemStack(state.getBlock()));
+        for (ItemStack drop : drops) {
+            if (!drop.isEmpty()) level().addFreshEntity(new net.minecraft.world.entity.item.ItemEntity(level(),
+                    middle.x, middle.y + 0.2, middle.z, drop));
+        }
+        level().playSound(null, BlockPos.containing(middle), state.getSoundType().getBreakSound(),
+                SoundSource.BLOCKS, 1.0F, 0.8F);
+        blockData.remove(rel);
+        update(rel, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+    }
+
+    private void update(BlockPos rel, BlockState state) {
+        change(rel, state);
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingEntity(this,
+                new ShipBlockPayload(getId(), rel.asLong(), Block.getId(state)));
+    }
+
+    /** Sets or clears one block and forgets everything worked out from the old shape (both sides). */
+    void change(BlockPos rel, BlockState state) {
+        if (state.isAir()) {
+            blocks.remove(rel);
+            hoists.remove(rel);
+        } else {
+            blocks.put(rel.immutable(), state);
+        }
+        hull = null;
+        powered = null;
+        engines = null;
+        radius = 0;
+        toughness = 0;
+    }
+
+    private static BlockState oriented(Block block, Direction looking, Direction face) {
+        BlockState state = block.defaultBlockState();
+        var facing = net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING;
+        if (state.hasProperty(facing)) {
+            boolean away = block instanceof net.minecraft.world.level.block.StairBlock;
+            state = state.setValue(facing, away ? looking : looking.getOpposite());
+        }
+        var any = net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING;
+        if (state.hasProperty(any)) state = state.setValue(any, looking.getOpposite());
+        var axis = net.minecraft.world.level.block.state.properties.BlockStateProperties.AXIS;
+        if (state.hasProperty(axis)) state = state.setValue(axis, face.getAxis());
+        if (state.hasProperty(SailBlock.AXIS)) state = state.setValue(SailBlock.AXIS, looking.getClockWise().getAxis());
+        return state;
+    }
+
+    /** Fences and panes join whatever solid is beside them when they are put down. */
+    private BlockState connect(BlockPos rel, BlockState state) {
+        if (!(state.getBlock() instanceof net.minecraft.world.level.block.CrossCollisionBlock)) return state;
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            BlockState next = blocks.get(rel.relative(side));
+            boolean joins = next != null && (next.canOcclude()
+                    || next.getBlock() instanceof net.minecraft.world.level.block.CrossCollisionBlock);
+            state = state.setValue(net.minecraft.world.level.block.PipeBlock.PROPERTY_BY_DIRECTION.get(side), joins);
+        }
+        return state;
+    }
+
     public int leaks() { return entityData.get(LEAKS); }
     public float water() { return entityData.get(WATER); }
     public boolean pumping() { return entityData.get(PUMPING); }
