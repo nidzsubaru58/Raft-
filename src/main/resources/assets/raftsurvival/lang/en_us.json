@@ -51,8 +51,9 @@
  "item.raftsurvival.sextant": "Sextant",
  "key.raftsurvival.waves": "Ocean Waves On/Off",
  "entity.raftsurvival.hook": "Grappling Hook",
- "item.raftsurvival.spear": "Spear",
+ "item.raftsurvival.spear": "Iron Spear",
  "item.raftsurvival.barometer": "Barometer",
  "item.raftsurvival.raft_guide": "Buku Panduan Raft",
- "entity.raftsurvival.shark": "Shark"
+ "entity.raftsurvival.shark": "Shark",
+ "item.raftsurvival.wooden_spear": "Wooden Spear"
 }

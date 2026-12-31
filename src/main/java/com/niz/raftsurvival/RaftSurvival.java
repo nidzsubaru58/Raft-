@@ -111,14 +111,21 @@ public class RaftSurvival {
     public static final DeferredHolder<EntityType<?>, EntityType<Shark>> SHARK = ENTITIES.register("shark",
             () -> EntityType.Builder.<Shark>of(Shark::new, MobCategory.MISC).noSave()
                     .sized(1.4F, 0.7F).clientTrackingRange(8).build("shark"));
-    public static final DeferredItem<net.minecraft.world.item.SwordItem> SPEAR = ITEMS.register("spear",
-            () -> new net.minecraft.world.item.SwordItem(net.minecraft.world.item.Tiers.STONE, new Item.Properties().attributes(
-                    net.minecraft.world.item.SwordItem.createAttributes(net.minecraft.world.item.Tiers.STONE, 4, -2.6F)
-                            .withModifierAdded(net.minecraft.world.entity.ai.attributes.Attributes.ENTITY_INTERACTION_RANGE,
-                                    new net.minecraft.world.entity.ai.attributes.AttributeModifier(
-                                            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(MODID, "spear_reach"), 1.5,
-                                            net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE),
-                                    net.minecraft.world.entity.EquipmentSlotGroup.MAINHAND))));
+    public static final DeferredItem<net.minecraft.world.item.SwordItem> SPEAR =
+            spear("spear", net.minecraft.world.item.Tiers.IRON, 4);
+    public static final DeferredItem<net.minecraft.world.item.SwordItem> WOODEN_SPEAR =
+            spear("wooden_spear", net.minecraft.world.item.Tiers.WOOD, 3);
+
+    private static DeferredItem<net.minecraft.world.item.SwordItem> spear(String name,
+            net.minecraft.world.item.Tier tier, int damage) {
+        return ITEMS.register(name, () -> new net.minecraft.world.item.SwordItem(tier, new Item.Properties().attributes(
+                net.minecraft.world.item.SwordItem.createAttributes(tier, damage, -2.6F)
+                        .withModifierAdded(net.minecraft.world.entity.ai.attributes.Attributes.ENTITY_INTERACTION_RANGE,
+                                new net.minecraft.world.entity.ai.attributes.AttributeModifier(
+                                        net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(MODID, "spear_reach"), 1.5,
+                                        net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE),
+                                net.minecraft.world.entity.EquipmentSlotGroup.MAINHAND))));
+    }
     public static final DeferredItem<BarometerItem> BAROMETER = ITEMS.register("barometer",
             () -> new BarometerItem(new Item.Properties().stacksTo(1)));
     public static final DeferredItem<GuideItem> GUIDE = ITEMS.register("raft_guide",
@@ -281,6 +288,7 @@ public class RaftSurvival {
             e.accept(FUEL_TANK.get());
             e.accept(BILGE_PUMP.get());
             e.accept(SEXTANT.get());
+            e.accept(WOODEN_SPEAR.get());
             e.accept(SPEAR.get());
             e.accept(BAROMETER.get());
             e.accept(GUIDE.get());

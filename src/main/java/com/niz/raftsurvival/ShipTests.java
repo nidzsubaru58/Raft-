@@ -304,7 +304,7 @@ public class ShipTests {
     @GameTest(template = "empty", timeoutTicks = 100)
     public static void everyRecipeLoads(GameTestHelper helper) {
         var recipes = helper.getLevel().getRecipeManager();
-        for (String name : new String[] {"acacia_ship_railing", "anchor", "birch_ship_railing", "cargo_crate", "copper_coil", "crank", "driftwood_planks", "drying_rack", "engine", "engine_mk2", "engine_mk3", "fishing_net", "floater", "generator", "grappling_hook", "grill", "iron_hull", "oak_ship_railing", "oil", "pipe", "plant_fiber_kelp", "plant_fiber_seagrass", "propeller_huge", "propeller_huge_plus", "propeller_large", "propeller_medium", "propeller_small", "rain_collector", "reinforced_planks", "repair_hammer", "rope", "rope_fiber", "sail", "ship_window", "spruce_ship_railing", "steering_wheel", "water_purifier", "winch", "rudder", "mast", "fuel_tank", "bilge_pump", "sextant", "spear", "barometer", "raft_guide"}) {
+        for (String name : new String[] {"acacia_ship_railing", "anchor", "birch_ship_railing", "cargo_crate", "copper_coil", "crank", "driftwood_planks", "drying_rack", "engine", "engine_mk2", "engine_mk3", "fishing_net", "floater", "generator", "grappling_hook", "grill", "iron_hull", "oak_ship_railing", "oil", "pipe", "plant_fiber_kelp", "plant_fiber_seagrass", "propeller_huge", "propeller_huge_plus", "propeller_large", "propeller_medium", "propeller_small", "rain_collector", "reinforced_planks", "repair_hammer", "rope", "rope_fiber", "sail", "ship_window", "spruce_ship_railing", "steering_wheel", "water_purifier", "winch", "rudder", "mast", "fuel_tank", "bilge_pump", "sextant", "spear", "wooden_spear", "barometer", "raft_guide"}) {
             helper.assertTrue(recipes.byKey(ResourceLocation.fromNamespaceAndPath(RaftSurvival.MODID, name)).isPresent(),
                     "recipe did not load: " + name);
         }
@@ -497,5 +497,39 @@ public class ShipTests {
         helper.assertTrue(kinds.size() >= 50, "island kinds: " + kinds.size());
         helper.assertTrue(sound.size() == 25 && sunk.size() == 25, "ship kinds: " + sound.size() + "/" + sunk.size());
         helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void sharkSwimsWithNobodyToHunt(GameTestHelper helper) {
+        for (int x = 0; x <= 10; x++) {
+            for (int z = 0; z <= 10; z++) {
+                boolean wall = x == 0 || z == 0 || x == 10 || z == 10;
+                helper.setBlock(new BlockPos(x, 1, z), Blocks.STONE);
+                helper.setBlock(new BlockPos(x, 2, z), wall ? Blocks.STONE : Blocks.WATER);
+                helper.setBlock(new BlockPos(x, 3, z), wall ? Blocks.STONE : Blocks.WATER);
+            }
+        }
+        var shark = helper.spawn(RaftSurvival.SHARK.get(), new BlockPos(5, 2, 5));
+        var start = shark.position();
+        helper.runAfterDelay(20, () -> {
+            helper.assertTrue(shark.position().distanceTo(start) > 0.5, "shark did not move");
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 150)
+    public static void pumpRunsWithoutADriver(GameTestHelper helper) {
+        helper.setBlock(WHEEL.offset(-1, 0, 0), RaftSurvival.ENGINE.get());
+        helper.setBlock(WHEEL.offset(-1, 0, -1), RaftSurvival.PIPE.get());
+        helper.setBlock(WHEEL.offset(0, 0, -1), RaftSurvival.BILGE_PUMP.get());
+        EngineBlockEntity engine = (EngineBlockEntity) helper.getBlockEntity(WHEEL.offset(-1, 0, 0));
+        engine.setItem(0, new ItemStack(RaftSurvival.OIL.get(), 3));
+        engine.setItem(1, new ItemStack(Items.COAL, 3));
+        assemble(helper);
+        helper.runAfterDelay(10, () -> ship(helper).setWater(40));
+        helper.runAfterDelay(60, () -> {
+            helper.assertTrue(ship(helper).water() < 39, "pump idle: " + ship(helper).water());
+            helper.succeed();
+        });
     }
 }

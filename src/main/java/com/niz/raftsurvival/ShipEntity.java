@@ -63,6 +63,8 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
     static final int MAX_LEAKS = 4;
     private boolean flooded;      // sinking because of the water aboard
     private int pumpedUntil;
+    private BlockPos pumpEngine;   // the fuelled engine driving the pumps
+    private int workingPumps, pumpTicks;
     private float draft = Float.NaN;   // height of the ship above the water around it
     private Set<BlockPos> engines, pumps, tanks, autoPumps;
     // client only
@@ -483,14 +485,47 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
         autoPumps.retainAll(pumps);
     }
 
+    private boolean hasFuel(BlockPos engineAt) {
+        CompoundTag tag = blockData.get(engineAt);
+        if (tag == null) return false;
+        NonNullList<ItemStack> fuel = fuel(tag);
+        return !fuel.get(0).isEmpty() && !fuel.get(1).isEmpty();
+    }
+
+    /** A fuelled engine with pumps on its pipes, if there is one. */
+    private void findPumpPower() {
+        List<BlockPos> fuelled = new ArrayList<>();
+        for (BlockPos p : engines) if (hasFuel(p)) fuelled.add(p);
+        Set<BlockPos> powered = new HashSet<>(Pipes.reach(blocks::get, fuelled));
+        powered.retainAll(pumps);
+        workingPumps = powered.size();
+        pumpEngine = null;
+        for (BlockPos p : fuelled) {
+            if (Pipes.reach(blocks::get, List.of(p)).stream().anyMatch(pumps::contains)) pumpEngine = p;
+        }
+    }
+
+    private void burnForPump() {
+        NonNullList<ItemStack> fuel = fuel(blockData.get(pumpEngine));
+        fuel.get(0).shrink(1);
+        fuel.get(1).shrink(1);
+        store(pumpEngine, fuel);
+    }
+
     /** Leaks let water in; pumps piped to a fuelled engine take it out again. */
     private void flood() {
         plumbing();
         float water = water();
-        boolean auto = !autoPumps.isEmpty() && entityData.get(FUELED);
-        float change = 0.015F * leaks() - (auto ? 0.08F * autoPumps.size() : 0);
+        if (tickCount % 10 == 0 || pumpEngine != null && !hasFuel(pumpEngine)) findPumpPower();
+        boolean auto = pumpEngine != null && (water > 0 || leaks() > 0);
+        // at the helm the engines burn by distance; left alone, pumping costs one Oil and one coal a minute
+        if (auto && driver() == null && ++pumpTicks >= 1200) {
+            pumpTicks = 0;
+            burnForPump();
+        }
+        float change = 0.015F * leaks() - (auto ? 0.08F * workingPumps : 0);
         if (change != 0) setWater(water + change);
-        entityData.set(PUMPING, tickCount < pumpedUntil || auto && water > 0);
+        entityData.set(PUMPING, tickCount < pumpedUntil || auto);
         if (tickCount % 100 == 0 && (leaks() > 0 || water() > 25)) {
             for (Player p : level().getEntitiesOfClass(Player.class, reach())) {
                 p.displayClientMessage(Component.literal("KAPAL BOCOR! Air " + Math.round(water()) + "%, lubang " + leaks()), true);
