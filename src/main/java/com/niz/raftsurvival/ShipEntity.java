@@ -690,6 +690,25 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
         return radius;
     }
 
+    private int[] footprint;
+
+    /** Flat distance from a point in the world to the rectangle the ship covers; 0 inside it. */
+    double distanceToHull(double worldX, double worldZ) {
+        if (footprint == null) {
+            footprint = new int[4];
+            for (BlockPos p : blocks.keySet()) {
+                footprint[0] = Math.min(footprint[0], p.getX());
+                footprint[1] = Math.max(footprint[1], p.getX());
+                footprint[2] = Math.min(footprint[2], p.getZ());
+                footprint[3] = Math.max(footprint[3], p.getZ());
+            }
+        }
+        Vec3 at = toShip(position(), getYRot(), new Vec3(worldX, getY(), worldZ));
+        double dx = Math.max(0, Math.max(footprint[0] - 0.5 - at.x, at.x - footprint[1] - 0.5));
+        double dz = Math.max(0, Math.max(footprint[2] - 0.5 - at.z, at.z - footprint[3] - 0.5));
+        return Math.hypot(dx, dz);
+    }
+
     /** True while nothing under the lowest layer holds the ship up. */
     private boolean airborne() {
         int bottom = Integer.MAX_VALUE;
@@ -894,14 +913,39 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
         }
     }
 
+    /** Water thrown up along the sides and foam trailing behind; more the faster it goes. */
     private void wake() {
         double rad = Math.toRadians(getYRot() - baseYaw);
         double cos = Math.cos(rad), sin = Math.sin(rad);
+        double pace = Mth.clamp(hudSpeed / 8, 0.1, 1);
+        Vec3 forward = Vec3.directionFromRotation(0, getYRot());
+        int budget = 60;   // most splashes per tick, however big the ship
         for (BlockPos rel : hull()) {
-            if (Math.abs(getY() + rel.getY() - (Ships.WATER_LINE - 1)) > 0.6 || random.nextInt(12) != 0) continue;
-            double x = getX() + rel.getX() * cos - rel.getZ() * sin + random.nextDouble() - 0.5;
-            double z = getZ() + rel.getX() * sin + rel.getZ() * cos + random.nextDouble() - 0.5;
-            level().addParticle(ParticleTypes.SPLASH, x, Ships.WATER_LINE, z, 0, 0.05, 0);
+            if (Math.abs(getY() + rel.getY() - (Ships.WATER_LINE - 1)) > 0.6) continue;
+            for (Direction d : Direction.Plane.HORIZONTAL) {
+                if (budget <= 0) return;
+                if (blocks.containsKey(rel.relative(d)) || random.nextFloat() > 0.35F * pace) continue;
+                // a point just outside this open face of the hull
+                double along = random.nextDouble() - 0.5;
+                double lx = rel.getX() + d.getStepX() * 0.7 + d.getStepZ() * along;
+                double lz = rel.getZ() + d.getStepZ() * 0.7 + d.getStepX() * along;
+                double x = getX() + lx * cos - lz * sin, z = getZ() + lx * sin + lz * cos;
+                double outX = d.getStepX() * cos - d.getStepZ() * sin, outZ = d.getStepX() * sin + d.getStepZ() * cos;
+                double facing = outX * forward.x + outZ * forward.z;   // 1 at the bow, -1 at the stern
+                for (int i = 0; i < 2; i++) {
+                    level().addParticle(ParticleTypes.SPLASH, x, Ships.WATER_LINE + random.nextDouble() * 0.3, z,
+                            outX * 0.1, 0.1, outZ * 0.1);
+                    budget--;
+                }
+                if (pace > 0.3 && facing > -0.5 && random.nextInt(3) == 0) {
+                    // white spray flung up and out from the bow and sides
+                    level().addParticle(ParticleTypes.CLOUD, x, Ships.WATER_LINE, z,
+                            outX * 0.08 * pace, 0.04 + 0.08 * pace, outZ * 0.08 * pace);
+                } else if (facing < -0.5) {
+                    level().addParticle(ParticleTypes.CLOUD, x - forward.x * random.nextDouble() * 2,
+                            Ships.WATER_LINE - 0.05, z - forward.z * random.nextDouble() * 2, 0, 0.005, 0);
+                }
+            }
         }
     }
 

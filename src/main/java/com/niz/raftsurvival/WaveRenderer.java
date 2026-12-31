@@ -21,7 +21,8 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 
 /** Draws moving waves over open sea near the camera. Only looks: the water blocks stay flat. */
 public final class WaveRenderer {
-    private static final int R = 32;
+    private static final int R = 48;
+    private static final int SOFT = 5;   // blocks over which waves die down towards anything solid
     private static final double TOP = Ships.WATER_LINE - 0.11;   // where the still surface is drawn
     static boolean on = true;
 
@@ -39,14 +40,37 @@ public final class WaveRenderer {
         return level.getBlockState(p).isAir();
     }
 
-    /** 0 beside a ship, 1 well away from it, so that waves never wash through a deck. */
+    /** 0 against a ship's hull, 1 a few blocks out, so that waves never wash through a deck. */
     private static double calm(ClientLevel level, double x, double z) {
         double calm = 1;
         for (ShipEntity ship : ShipEntity.on(level)) {
-            double away = Math.hypot(x - ship.getX(), z - ship.getZ()) - ship.radius();
-            calm = Math.min(calm, Mth.clamp((away - 1) / 6, 0, 1));
+            calm = Math.min(calm, Mth.clamp((ship.distanceToHull(x, z) - 0.5) / 3, 0, 1));
         }
         return calm;
+    }
+
+    /** For every corner, how many blocks to the nearest one that is not open sea, up to SOFT. */
+    private static float[][] shore(boolean[][] water, int size) {
+        float[][] far = new float[size][size];
+        for (int i = 0; i < size; i++) {
+            for (int j = 0; j < size; j++) {
+                boolean sea = water[i][j] && water[i + 1][j] && water[i][j + 1] && water[i + 1][j + 1];
+                far[i][j] = sea ? SOFT : 0;
+            }
+        }
+        // two sweeps, one from each corner
+        for (int pass = 0; pass < 2; pass++) {
+            int step = pass == 0 ? 1 : -1, start = pass == 0 ? 0 : size - 1;
+            for (int i = start; i >= 0 && i < size; i += step) {
+                for (int j = start; j >= 0 && j < size; j += step) {
+                    int a = i - step, b = j - step;
+                    if (a >= 0 && a < size) far[i][j] = Math.min(far[i][j], far[a][j] + 1);
+                    if (b >= 0 && b < size) far[i][j] = Math.min(far[i][j], far[i][b] + 1);
+                    if (a >= 0 && a < size && b >= 0 && b < size) far[i][j] = Math.min(far[i][j], far[a][b] + 1.4F);
+                }
+            }
+        }
+        return far;
     }
 
     static void render(RenderLevelStageEvent event) {
@@ -67,13 +91,14 @@ public final class WaveRenderer {
             for (int j = 0; j < water.length; j++) water[i][j] = open(level, p, cx - R - 1 + i, cz - R - 1 + j);
         }
         float[][] h = new float[R * 2 + 1][R * 2 + 1];
+        float[][] shore = shore(water, h.length);
         for (int i = 0; i < h.length; i++) {
             for (int j = 0; j < h.length; j++) {
-                if (!(water[i][j] && water[i + 1][j] && water[i][j + 1] && water[i + 1][j + 1])) continue;
+                if (shore[i][j] <= 0) continue;
                 int x = cx - R + i, z = cz - R + j;
-                double edge = Mth.clamp((R - Math.hypot(x - cam.x, z - cam.z)) / 8, 0, 1);
+                double edge = Mth.clamp((R - Math.hypot(x - cam.x, z - cam.z)) / 20, 0, 1);
                 if (edge <= 0) continue;
-                h[i][j] = (float) (Waves.surface(x, z, time, sea) * edge * calm(level, x, z));
+                h[i][j] = (float) (Waves.surface(x, z, time, sea) * edge * (shore[i][j] / SOFT) * calm(level, x, z));
             }
         }
 
@@ -94,13 +119,14 @@ public final class WaveRenderer {
                     int a = i + c[0], b = j + c[1];
                     float y = h[a][b];
                     // foam on the crests of the taller waves
-                    float foam = (float) Mth.clamp((y - 0.65 * Waves.bigHeight(sea)) / 0.35, 0, 1);
-                    // a little darker on one face and lighter on the other, to show the shape
+                    float foam = (float) Mth.clamp((y - 0.6 * Waves.bigHeight(sea)) / 0.35, 0, 1) * Mth.clamp(y * 2, 0, 1);
+                    // lighter on one face and darker on the other, and lighter towards the top, to show the shape
                     float slope = h[Math.min(a + 1, h.length - 1)][b] - h[Math.max(a - 1, 0)][b];
-                    float shade = Mth.clamp(1 + slope * 0.45F, 0.65F, 1.3F);
+                    float shade = Mth.clamp(0.9F + slope * 1.3F + y * 0.25F, 0.6F, 1.55F);
                     int red = tint(water0 >> 16 & 255, shade, foam), green = tint(water0 >> 8 & 255, shade, foam),
                             blue = tint(water0 & 255, shade, foam);
-                    int alpha = (int) (Mth.clamp(y * 2.5F, 0, 1) * (200 + 55 * foam));
+                    float rise = Mth.clamp(y / 0.6F, 0, 1);
+                    int alpha = (int) (rise * rise * (3 - 2 * rise) * (170 + 85 * foam));
                     out.addVertex(pose.last(), (float) (cx - R + a - cam.x), (float) (TOP + 0.02 + y - cam.y),
                                     (float) (cz - R + b - cam.z))
                             .setColor(red, green, blue, alpha)

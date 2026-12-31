@@ -1,7 +1,11 @@
 {
  "variants": {
-  "": {
+  "axis=x": {
    "model": "raftsurvival:block/sail"
+  },
+  "axis=z": {
+   "model": "raftsurvival:block/sail",
+   "y": 90
   }
  }
 }
