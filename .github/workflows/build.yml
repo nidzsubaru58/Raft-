@@ -33,5 +33,6 @@ jobs:
             exit 1
           fi
           grep 'SMOKE' smoke.log
+          grep 'SHOT' smoke.log
       - uses: actions/upload-artifact@v4
         with: { name: raftsurvival-jar, path: build/libs/*.jar }
