@@ -279,7 +279,7 @@ public class ShipTests {
     @GameTest(template = "empty", timeoutTicks = 100)
     public static void everyRecipeLoads(GameTestHelper helper) {
         var recipes = helper.getLevel().getRecipeManager();
-        for (String name : new String[] {"acacia_ship_railing", "anchor", "birch_ship_railing", "cargo_crate", "copper_coil", "crank", "driftwood_planks", "drying_rack", "engine", "engine_mk2", "engine_mk3", "fishing_net", "floater", "generator", "grappling_hook", "grill", "iron_hull", "oak_ship_railing", "oil", "pipe", "plant_fiber_kelp", "plant_fiber_seagrass", "propeller_huge", "propeller_huge_plus", "propeller_large", "propeller_medium", "propeller_small", "rain_collector", "reinforced_planks", "repair_hammer", "rope", "rope_fiber", "sail", "ship_window", "spruce_ship_railing", "steering_wheel", "water_purifier", "winch", "rudder", "mast", "fuel_tank", "bilge_pump", "sextant"}) {
+        for (String name : new String[] {"acacia_ship_railing", "anchor", "birch_ship_railing", "cargo_crate", "copper_coil", "crank", "driftwood_planks", "drying_rack", "engine", "engine_mk2", "engine_mk3", "fishing_net", "floater", "generator", "grappling_hook", "grill", "iron_hull", "oak_ship_railing", "oil", "pipe", "plant_fiber_kelp", "plant_fiber_seagrass", "propeller_huge", "propeller_huge_plus", "propeller_large", "propeller_medium", "propeller_small", "rain_collector", "reinforced_planks", "repair_hammer", "rope", "rope_fiber", "sail", "ship_window", "spruce_ship_railing", "steering_wheel", "water_purifier", "winch", "rudder", "mast", "fuel_tank", "bilge_pump", "sextant", "spear", "barometer", "raft_guide"}) {
             helper.assertTrue(recipes.byKey(ResourceLocation.fromNamespaceAndPath(RaftSurvival.MODID, name)).isPresent(),
                     "recipe did not load: " + name);
         }
@@ -422,6 +422,29 @@ public class ShipTests {
             helper.assertTrue(registry.getTag(tag).map(set -> set.size() > 0).orElse(false), "empty tag " + tag.location());
         }
         helper.assertTrue(Nav.point(Nav.bearing(1, 0)).equals("Timur"), "east is wrong");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void sharkRamsAndStrikeHurts(GameTestHelper helper) {
+        helper.setBlock(WHEEL.offset(-1, 0, 0), RaftSurvival.MAST.get());
+        assemble(helper);
+        ShipEntity ship = ship(helper);
+        Shark shark = RaftSurvival.SHARK.get().create(helper.getLevel());
+        helper.assertTrue(shark != null && shark.getMaxHealth() == 30, "shark has no attributes");
+        shark.ram(ship);
+        float rammed = ship.damage();
+        helper.assertTrue(rammed >= 4, "ramming did nothing");
+        ship.strike();
+        helper.assertTrue(ship.damage() > rammed, "lightning did nothing");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void barometerAndGuide(GameTestHelper helper) {
+        helper.assertTrue(BarometerItem.forecast(true, true, 0, 10, 10).contains("sekarang"), "storm not reported");
+        helper.assertTrue(BarometerItem.forecast(true, false, 0, 100, 2400).contains("2 minit"), "wrong forecast");
+        helper.assertTrue(Guide.PAGES.size() > 5, "guide is empty");
         helper.succeed();
     }
 }

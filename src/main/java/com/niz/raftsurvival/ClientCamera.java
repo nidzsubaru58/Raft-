@@ -44,6 +44,10 @@ public class ClientCamera {
                 e.registerEntityRenderer(RaftSurvival.HOOK_ENTITY.get(), HookRenderer::new));
         NeoForge.EVENT_BUS.addListener(WaveRenderer::render);
         modBus.addListener((EntityRenderersEvent.RegisterRenderers e) ->
+                e.registerEntityRenderer(RaftSurvival.SHARK.get(), SharkRenderer::new));
+        modBus.addListener((EntityRenderersEvent.RegisterLayerDefinitions e) ->
+                e.registerLayerDefinition(SharkModel.LAYER, SharkModel::create));
+        modBus.addListener((EntityRenderersEvent.RegisterRenderers e) ->
                 e.registerBlockEntityRenderer(RaftSurvival.ANCHOR_ENTITY.get(), context -> new AnchorRenderer()));
         // clearer water: see twice as far under the surface
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.ViewportEvent.RenderFog e) -> {

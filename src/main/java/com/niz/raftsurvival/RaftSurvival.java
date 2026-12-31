@@ -108,6 +108,22 @@ public class RaftSurvival {
             () -> EntityType.Builder.<HookEntity>of(HookEntity::new, MobCategory.MISC).noSave()
                     .sized(0.4F, 0.4F).clientTrackingRange(6).updateInterval(1).build("hook"));
 
+    public static final DeferredHolder<EntityType<?>, EntityType<Shark>> SHARK = ENTITIES.register("shark",
+            () -> EntityType.Builder.<Shark>of(Shark::new, MobCategory.MISC).noSave()
+                    .sized(1.4F, 0.7F).clientTrackingRange(8).build("shark"));
+    public static final DeferredItem<net.minecraft.world.item.SwordItem> SPEAR = ITEMS.register("spear",
+            () -> new net.minecraft.world.item.SwordItem(net.minecraft.world.item.Tiers.STONE, new Item.Properties().attributes(
+                    net.minecraft.world.item.SwordItem.createAttributes(net.minecraft.world.item.Tiers.STONE, 4, -2.6F)
+                            .withModifierAdded(net.minecraft.world.entity.ai.attributes.Attributes.ENTITY_INTERACTION_RANGE,
+                                    new net.minecraft.world.entity.ai.attributes.AttributeModifier(
+                                            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(MODID, "spear_reach"), 1.5,
+                                            net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE),
+                                    net.minecraft.world.entity.EquipmentSlotGroup.MAINHAND))));
+    public static final DeferredItem<BarometerItem> BAROMETER = ITEMS.register("barometer",
+            () -> new BarometerItem(new Item.Properties().stacksTo(1)));
+    public static final DeferredItem<GuideItem> GUIDE = ITEMS.register("raft_guide",
+            () -> new GuideItem(new Item.Properties().stacksTo(1)));
+
     public static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, MODID);
     public static final DeferredHolder<MenuType<?>, MenuType<HelmMenu>> HELM = MENUS.register("helm",
             () -> new MenuType<>(HelmMenu::new, FeatureFlags.DEFAULT_FLAGS));
@@ -217,6 +233,8 @@ public class RaftSurvival {
                     (payload, context) -> payload.handle(context.player()));
         });
         BLOCK_ENTITIES.register(modBus);
+        modBus.addListener((net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent e) ->
+                e.put(SHARK.get(), Shark.attributes().build()));
         // let Shift + right click reach the wheel even while holding an item
         NeoForge.EVENT_BUS.addListener((PlayerInteractEvent.RightClickBlock e) -> {
             if (e.getEntity().isShiftKeyDown() && e.getLevel().getBlockState(e.getPos()).is(WHEEL.get())
@@ -243,6 +261,9 @@ public class RaftSurvival {
             e.accept(FUEL_TANK.get());
             e.accept(BILGE_PUMP.get());
             e.accept(SEXTANT.get());
+            e.accept(SPEAR.get());
+            e.accept(BAROMETER.get());
+            e.accept(GUIDE.get());
             e.accept(PIPE.get());
             e.accept(ANCHOR.get());
             e.accept(ROPE.get());
@@ -281,6 +302,7 @@ public class RaftSurvival {
         }
         // no wheel on the raft, but one in the pocket for when it is time to sail
         player.getInventory().add(new net.minecraft.world.item.ItemStack(WHEEL.get()));
+        player.getInventory().add(new net.minecraft.world.item.ItemStack(GUIDE.get()));
         player.teleportTo(c.getX() + 0.5, 63, c.getZ() + 0.5);
         saved.putBoolean("raftsurvival_started", true);
         player.getPersistentData().put(Player.PERSISTED_NBT_TAG, saved);

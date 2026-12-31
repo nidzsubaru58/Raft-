@@ -401,6 +401,25 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
         refresh(rel);
     }
 
+    /** Lightning finds the top of a mast. A lightning rod aboard takes it harmlessly. */
+    void strike() {
+        BlockPos top = null;
+        for (var e : blocks.entrySet()) {
+            boolean tall = e.getValue().getBlock() instanceof MastBlock
+                    || e.getValue().is(net.minecraft.world.level.block.Blocks.LIGHTNING_ROD);
+            if (tall && (top == null || e.getKey().getY() > top.getY())) top = e.getKey();
+        }
+        if (top == null) return;
+        var bolt = EntityType.LIGHTNING_BOLT.create(level());
+        if (bolt == null) return;
+        bolt.moveTo(toWorld(top.getX(), top.getY() + 1, top.getZ()));
+        bolt.setVisualOnly(true);   // no fire: the damage is worked out here
+        level().addFreshEntity(bolt);
+        if (blocks.values().stream().anyMatch(s -> s.is(net.minecraft.world.level.block.Blocks.LIGHTNING_ROD))) return;
+        setDamage(damage() + 8 / toughness());
+        if (random.nextInt(3) == 0) leak();
+    }
+
     /** Sinking or full of water, the ship sits lower. */
     private void settle() {
         float depth = entityData.get(SINKING) ? 3 : Math.max(0, water() - 50) / 50;
@@ -811,6 +830,7 @@ public class ShipEntity extends Entity implements IEntityWithComplexSpawn, HasCu
                 followWater();
             }
             flood();
+            if (level().isThundering() && random.nextInt(1500) == 0) strike();
             settle();
             if (isAnchored() && tickCount % 70 == 35) {
                 level().playSound(null, blockPosition(), SoundEvents.CHAIN_STEP, SoundSource.BLOCKS, 0.6F, 0.5F);

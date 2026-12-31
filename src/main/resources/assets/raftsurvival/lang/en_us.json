@@ -50,5 +50,9 @@
  "block.raftsurvival.bilge_pump": "Bilge Pump",
  "item.raftsurvival.sextant": "Sextant",
  "key.raftsurvival.waves": "Ocean Waves On/Off",
- "entity.raftsurvival.hook": "Grappling Hook"
+ "entity.raftsurvival.hook": "Grappling Hook",
+ "item.raftsurvival.spear": "Spear",
+ "item.raftsurvival.barometer": "Barometer",
+ "item.raftsurvival.raft_guide": "Buku Panduan Raft",
+ "entity.raftsurvival.shark": "Shark"
 }

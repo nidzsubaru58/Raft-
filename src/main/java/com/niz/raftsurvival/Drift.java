@@ -19,6 +19,11 @@ public class Drift {
         if (!(event.getLevel() instanceof ServerLevel level) || level.dimension() != ServerLevel.OVERWORLD) return;
         if (!(level.getChunkSource().getGenerator() instanceof FlatLevelSource)) return;
         long time = level.getGameTime();
+        if (time % 600 == 0) {
+            for (ServerPlayer player : level.players()) {
+                if (!player.isSpectator() && level.getBiome(player.blockPosition()).is(BiomeTags.IS_OCEAN)) Shark.trySpawn(level, player);
+            }
+        }
         if (time % 60 == 0) {
             for (ServerPlayer player : level.players()) {
                 if (!player.isSpectator() && level.getBiome(player.blockPosition()).is(BiomeTags.IS_OCEAN)) spawn(level, player);

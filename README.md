@@ -23,5 +23,9 @@ Ocean survival and ship building mod for Minecraft 1.21.1 (NeoForge 21.1.x).
 - Ombak kecil dan besar nampak di laut (lebih besar masa hujan / ribut). Tekan K untuk on / off.
 - Grappling Hook: tahan klik kanan, lepas untuk baling. Ia balik sendiri dan tarik barang yang kena. Klik kanan lagi untuk tarik awal.
 
+- Buku Panduan: diberi bila mula (atau craft Plant Fiber + papan).
+- Shark: muncul di laut, gigit perenang dan langgar kapal. Lawan guna Spear. Tiada di Peaceful.
+- Barometer: tahu bila ribut datang. Petir boleh sambar Mast; Lightning Rod melindungi.
+
 ## Build
 GitHub Actions menjalankan `gradle build` dan `gradle runGameTestServer`.
