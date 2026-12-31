@@ -27,5 +27,7 @@ Ocean survival and ship building mod for Minecraft 1.21.1 (NeoForge 21.1.x).
 - Shark: muncul di laut, gigit perenang dan langgar kapal. Lawan guna Spear. Tiada di Peaceful.
 - Barometer: tahu bila ribut datang. Petir boleh sambar Mast; Lightning Rod melindungi.
 
+- World baru Raft World: laut 50 blok di spawn dan makin dalam (sampai lebih 100) bila jauh. 60 jenis pulau (100-300 blok), 25 jenis kapal (villager / pillager) dan 25 jenis kapal karam.
+
 ## Build
 GitHub Actions menjalankan `gradle build` dan `gradle runGameTestServer`.

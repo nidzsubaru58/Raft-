@@ -124,6 +124,15 @@ public class RaftSurvival {
     public static final DeferredItem<GuideItem> GUIDE = ITEMS.register("raft_guide",
             () -> new GuideItem(new Item.Properties().stacksTo(1)));
 
+    public static final DeferredRegister<com.mojang.serialization.MapCodec<? extends net.minecraft.world.level.chunk.ChunkGenerator>>
+            GENERATORS = DeferredRegister.create(Registries.CHUNK_GENERATOR, MODID);
+    public static final DeferredRegister<com.mojang.serialization.MapCodec<? extends net.minecraft.world.level.biome.BiomeSource>>
+            BIOME_SOURCES = DeferredRegister.create(Registries.BIOME_SOURCE, MODID);
+    static {
+        GENERATORS.register("ocean", () -> RaftGenerator.CODEC);
+        BIOME_SOURCES.register("ocean", () -> RaftBiomes.CODEC);
+    }
+
     public static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, MODID);
     public static final DeferredHolder<MenuType<?>, MenuType<HelmMenu>> HELM = MENUS.register("helm",
             () -> new MenuType<>(HelmMenu::new, FeatureFlags.DEFAULT_FLAGS));
@@ -214,6 +223,9 @@ public class RaftSurvival {
 
     public RaftSurvival(IEventBus modBus) {
         BLOCKS.register(modBus);
+        GENERATORS.register(modBus);
+        BIOME_SOURCES.register(modBus);
+        if (System.getenv("RAFT_SMOKE") != null) NeoForge.EVENT_BUS.addListener(SmokeTest::run);
         ITEMS.register(modBus);
         ENTITIES.register(modBus);
         MENUS.register(modBus);
@@ -290,7 +302,7 @@ public class RaftSurvival {
         if (!(e.getEntity() instanceof ServerPlayer player)) return;
         ServerLevel level = player.serverLevel();
         if (level.dimension() != Level.OVERWORLD) return;
-        if (!(level.getChunkSource().getGenerator() instanceof FlatLevelSource)) return;
+        if (!Ships.isRaftWorld(level.getChunkSource().getGenerator())) return;
         CompoundTag saved = player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
         if (saved.getBoolean("raftsurvival_started")) return;
 

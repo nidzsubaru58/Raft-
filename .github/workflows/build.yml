@@ -20,5 +20,18 @@ jobs:
             grep -E 'failed|Exception|/ERROR|Caused by|at com\.niz' test.log | head -n 10 | sed 's/^/::error::/'
           fi
           exit $code
+      - name: Generate a real Raft World
+        shell: bash
+        run: |
+          mkdir -p run
+          echo 'eula=true' > run/eula.txt
+          printf 'level-type=raftsurvival\\:raft_world\nonline-mode=false\n' > run/server.properties
+          rm -rf run/world
+          RAFT_SMOKE=1 timeout 600 gradle runServer --no-daemon 2>&1 | tee smoke.log || true
+          if ! grep -q 'SMOKE OK' smoke.log; then
+            grep -E 'SMOKE|Exception|/ERROR|Caused by|at com\.niz' smoke.log | head -n 10 | sed 's/^/::error::/'
+            exit 1
+          fi
+          grep 'SMOKE' smoke.log
       - uses: actions/upload-artifact@v4
         with: { name: raftsurvival-jar, path: build/libs/*.jar }

@@ -447,4 +447,30 @@ public class ShipTests {
         helper.assertTrue(Guide.PAGES.size() > 5, "guide is empty");
         helper.succeed();
     }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void oceanPlanIsSound(GameTestHelper helper) {
+        long seed = 1234;
+        helper.assertTrue(Math.abs(WorldPlan.depth(seed, 0, 0) - 50) <= 7, "spawn depth " + WorldPlan.depth(seed, 0, 0));
+        helper.assertTrue(WorldPlan.depth(seed, 3000, 0) > 95, "far sea is not deep");
+        var kinds = new java.util.HashSet<Integer>();
+        var sound = new java.util.HashSet<Integer>();
+        var sunk = new java.util.HashSet<Integer>();
+        for (int x = -15; x < 15; x++) {
+            for (int z = -15; z < 15; z++) {
+                var island = WorldPlan.island(seed, x, z);
+                if (island != null) {
+                    kinds.add(island.variant());
+                    helper.assertTrue(island.radius() * 2 >= 100 && island.radius() * 2.3 <= 300, "bad size " + island.radius());
+                }
+                var ship = WorldPlan.ship(seed, x, z, false);
+                if (ship != null) sound.add(ship.variant());
+                var wreck = WorldPlan.ship(seed, x, z, true);
+                if (wreck != null) sunk.add(wreck.variant());
+            }
+        }
+        helper.assertTrue(kinds.size() >= 50, "island kinds: " + kinds.size());
+        helper.assertTrue(sound.size() == 25 && sunk.size() == 25, "ship kinds: " + sound.size() + "/" + sunk.size());
+        helper.succeed();
+    }
 }

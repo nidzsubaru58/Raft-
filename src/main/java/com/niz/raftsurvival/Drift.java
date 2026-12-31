@@ -17,7 +17,7 @@ public class Drift {
 
     static void onTick(LevelTickEvent.Post event) {
         if (!(event.getLevel() instanceof ServerLevel level) || level.dimension() != ServerLevel.OVERWORLD) return;
-        if (!(level.getChunkSource().getGenerator() instanceof FlatLevelSource)) return;
+        if (!Ships.isRaftWorld(level.getChunkSource().getGenerator())) return;
         long time = level.getGameTime();
         if (time % 600 == 0) {
             for (ServerPlayer player : level.players()) {

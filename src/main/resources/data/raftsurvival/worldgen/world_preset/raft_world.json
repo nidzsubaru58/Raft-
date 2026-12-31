@@ -3,35 +3,13 @@
   "minecraft:overworld": {
    "type": "minecraft:overworld",
    "generator": {
-    "type": "minecraft:flat",
-    "settings": {
-     "biome": "minecraft:lukewarm_ocean",
-     "features": false,
-     "lakes": false,
-     "structure_overrides": [
-      "raftsurvival:island",
-      "raftsurvival:platform",
-      "raftsurvival:wreck",
-      "raftsurvival:ruin"
-     ],
-     "layers": [
-      {
-       "block": "minecraft:bedrock",
-       "height": 1
-      },
-      {
-       "block": "minecraft:stone",
-       "height": 96
-      },
-      {
-       "block": "minecraft:gravel",
-       "height": 1
-      },
-      {
-       "block": "minecraft:water",
-       "height": 29
-      }
-     ]
+    "type": "raftsurvival:ocean",
+    "biome_source": {
+     "type": "raftsurvival:ocean",
+     "reef": "minecraft:warm_ocean",
+     "kelp": "minecraft:lukewarm_ocean",
+     "open": "minecraft:deep_lukewarm_ocean",
+     "abyss": "raftsurvival:abyss"
     }
    }
   },

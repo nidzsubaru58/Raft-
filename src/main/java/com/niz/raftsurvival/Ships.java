@@ -51,6 +51,8 @@ public class Ships {
             BlockPos rel = p.subtract(wheel);
             states.put(rel, level.getBlockState(p));
             BlockEntity be = level.getBlockEntity(p);
+            // a chest from a found ship has its contents rolled now, so that it opens while sailing
+            if (be instanceof net.minecraft.world.RandomizableContainer unopened) unopened.unpackLootTable(player);
             if (be != null) {
                 data.put(rel, be.saveWithFullMetadata(level.registryAccess()));
                 level.removeBlockEntity(p);
@@ -85,6 +87,12 @@ public class Ships {
         return state.isAir() || state.getBlock() instanceof LiquidBlock || state.canBeReplaced()
                 || state.is(Blocks.KELP) || state.is(Blocks.KELP_PLANT) || state.is(BlockTags.CORALS)
                 || state.is(BlockTags.WALL_CORALS) || state.is(Blocks.SEA_PICKLE);
+    }
+
+    /** The new ocean generator, or the flat one that older Raft Worlds were made with. */
+    static boolean isRaftWorld(net.minecraft.world.level.chunk.ChunkGenerator generator) {
+        return generator instanceof RaftGenerator
+                || generator instanceof net.minecraft.world.level.levelgen.FlatLevelSource;
     }
 
     static boolean isLand(BlockState state) {

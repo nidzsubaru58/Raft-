@@ -35,7 +35,18 @@ public final class Nav {
     }
 
     private static BlockPos find(ServerPlayer player, TagKey<Structure> what) {
-        return player.serverLevel().findNearestMapStructure(what, player.blockPosition(), SEARCH, false);
+        var level = player.serverLevel();
+        // the ocean generator knows where its own islands and wrecks are
+        if (level.getChunkSource().getGenerator() instanceof RaftGenerator) {
+            int x = player.getBlockX(), z = player.getBlockZ();
+            if (what == ISLANDS) {
+                var island = WorldPlan.nearestIsland(level.getSeed(), x, z);
+                return island == null ? null : new BlockPos(island.x(), 63, island.z());
+            }
+            var wreck = WorldPlan.nearestShip(level.getSeed(), x, z, true);
+            return wreck == null ? null : new BlockPos(wreck.x(), 63, wreck.z());
+        }
+        return level.findNearestMapStructure(what, player.blockPosition(), SEARCH, false);
     }
 
     private static String describe(ServerPlayer player, BlockPos at) {

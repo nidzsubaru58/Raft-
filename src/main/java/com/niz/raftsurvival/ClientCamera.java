@@ -55,6 +55,14 @@ public class ClientCamera {
             e.scaleFarPlaneDistance(2.0F);
             e.setCanceled(true);
         });
+        // the deeper you go, the darker the water
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.ViewportEvent.ComputeFogColor e) -> {
+            if (e.getCamera().getFluidInCamera() != net.minecraft.world.level.material.FogType.WATER) return;
+            float light = net.minecraft.util.Mth.clamp(1 - (float) (Ships.WATER_LINE - e.getCamera().getPosition().y) / 80, 0.15F, 1);
+            e.setRed(e.getRed() * light);
+            e.setGreen(e.getGreen() * light);
+            e.setBlue(e.getBlue() * light);
+        });
         modBus.addListener((RegisterMenuScreensEvent e) -> {
             e.register(RaftSurvival.HELM.get(), HelmScreen::new);
             e.register(RaftSurvival.ENGINE_MENU.get(), EngineScreen::new);
