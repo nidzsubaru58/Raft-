@@ -25,9 +25,9 @@ public final class WorldPlan {
     }
 
     record Ship(int x, int z, int variant, boolean wreck, boolean alongX) {
-        int length() { return 15 + variant % 5 * 4; }
-        int half() { return 2 + Math.min(2, variant % 5 / 2); }
-        int masts() { return 1 + variant % 5 / 2; }
+        int length() { return 29 + variant % 5 * 4; }
+        int half() { return 4 + variant % 5 / 2; }
+        int masts() { return variant % 5 < 2 ? 2 : 3; }
         int wood() { return variant / 5; }
         boolean pillagers() { return variant % 2 == 1; }
     }
@@ -131,8 +131,8 @@ public final class WorldPlan {
     }
 
     private static boolean clearOfIslands(long seed, int x, int z) {
-        for (Island island : islandsNear(seed, x, z, 40)) {
-            if (Math.hypot(x - island.x, z - island.z) < island.reach() + 25) return false;
+        for (Island island : islandsNear(seed, x, z, 60)) {
+            if (Math.hypot(x - island.x, z - island.z) < island.reach() + 45) return false;
         }
         return true;
     }
