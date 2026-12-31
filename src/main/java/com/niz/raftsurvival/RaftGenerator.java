@@ -102,11 +102,27 @@ public class RaftGenerator extends ChunkGenerator {
                 pos.getMaxBlockX(), 200, pos.getMaxBlockZ());
         WorldBuild build = new WorldBuild(level, box, level.getSeed());
         int x = pos.getMiddleBlockX(), z = pos.getMiddleBlockZ();
+        if (!WorldPlan.islandsNear(level.getSeed(), x, z, 40).isEmpty()) quench(level, pos);
         for (WorldPlan.Island island : WorldPlan.islandsNear(level.getSeed(), x, z, 16)) build.island(island);
         for (boolean wreck : new boolean[] {false, true}) {
             int cell = wreck ? WorldPlan.WRECK_CELL : WorldPlan.SHIP_CELL;
             var ship = WorldPlan.ship(level.getSeed(), Math.floorDiv(x, cell), Math.floorDiv(z, cell), wreck);
             if (ship != null) build.ship(ship);
+        }
+    }
+
+    /** The sea biomes scatter lava lakes and springs, which would set island houses alight. */
+    private static void quench(WorldGenLevel level, ChunkPos pos) {
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        // this chunk's features can spill into its neighbours, so sweep those too
+        for (int x = pos.getMinBlockX() - 16; x <= pos.getMaxBlockX() + 16; x++) {
+            for (int z = pos.getMinBlockZ() - 16; z <= pos.getMaxBlockZ() + 16; z++) {
+                for (int y = SEA - 8; y < 110; y++) {
+                    if (level.getFluidState(p.set(x, y, z)).is(net.minecraft.tags.FluidTags.LAVA)) {
+                        level.setBlock(p, Blocks.STONE.defaultBlockState(), 2);
+                    }
+                }
+            }
         }
     }
 
