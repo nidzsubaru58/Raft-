@@ -48,7 +48,6 @@ public class RaftGenerator extends ChunkGenerator {
     @Override
     protected MapCodec<? extends ChunkGenerator> codec() { return CODEC; }
 
-    // only this mod's own small structures: no vanilla monuments or ruins
     /**
      * Vanilla structures built for a shallow sea: they sit at a fixed height and would hang in mid water here.
      * Every other structure set, from any mod, is allowed wherever its biomes are in this ocean.
@@ -58,6 +57,7 @@ public class RaftGenerator extends ChunkGenerator {
     @Override
     public ChunkGeneratorStructureState createState(HolderLookup<StructureSet> sets, RandomState random, long levelSeed) {
         seed = levelSeed;
+        if (biomeSource instanceof RaftBiomes biomes) biomes.setSeed(levelSeed);
         return ChunkGeneratorStructureState.createForFlat(random, levelSeed, biomeSource,
                 sets.listElements().filter(h -> !FLOATS.contains(h.key().location().toString())).map(h -> h));
     }

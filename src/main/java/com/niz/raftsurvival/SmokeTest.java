@@ -50,7 +50,12 @@ final class SmokeTest {
             LOG.info("SMOKE structure sets {}", sets);
             boolean open = sets.contains("minecraft:shipwrecks") && sets.contains("minecraft:ocean_ruins")
                     && !sets.contains("minecraft:ocean_monuments");
-            if (built && ships && water && open && !marks.isEmpty()) LOG.info("SMOKE OK");
+            var ground = level.getBiome(marks.isEmpty() ? BlockPos.ZERO : marks.get(0));
+            boolean land = !ground.is(net.minecraft.tags.BiomeTags.IS_OCEAN)
+                    && level.getBiome(new BlockPos(0, 62, 0)).is(net.minecraft.tags.BiomeTags.IS_OCEAN)
+                    && sets.contains("minecraft:villages");
+            LOG.info("SMOKE island biome {} land={}", ground.unwrapKey().orElse(null), land);
+            if (built && ships && water && open && land && !marks.isEmpty()) LOG.info("SMOKE OK");
             else LOG.error("SMOKE FAIL something is missing");
         } catch (Exception e) {
             LOG.error("SMOKE FAIL", e);

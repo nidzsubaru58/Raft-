@@ -2,7 +2,7 @@ plugins {
     id 'java-library'
     id 'net.neoforged.moddev' version '2.0.78'
 }
-version = '0.26.0'
+version = '0.27.0'
 group = 'com.niz'
 base { archivesName = 'raftsurvival' }
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
