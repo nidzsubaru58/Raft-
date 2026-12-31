@@ -27,6 +27,7 @@ public class HookEntity extends Entity {
     private final List<Entity> caught = new ArrayList<>();
     private boolean returning;
     private int rest = -1;
+    private Player thrower;   // server side; clients go by the synced id
 
     public HookEntity(EntityType<?> type, Level level) {
         super(type, level);
@@ -34,12 +35,14 @@ public class HookEntity extends Entity {
     }
 
     void launch(Player player, float power) {
+        thrower = player;
         entityData.set(OWNER, player.getId());
         setPos(player.getEyePosition().add(0, -0.2, 0));
         setDeltaMovement(player.getLookAngle().scale(0.5 + 0.9 * power));
     }
 
     public Player owner() {
+        if (!level().isClientSide) return thrower != null && !thrower.isRemoved() && thrower.level() == level() ? thrower : null;
         return level().getEntity(entityData.get(OWNER)) instanceof Player p ? p : null;
     }
 

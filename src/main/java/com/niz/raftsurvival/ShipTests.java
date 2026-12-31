@@ -309,6 +309,8 @@ public class ShipTests {
         Flotsam thing = new Flotsam(RaftSurvival.FLOTSAM.get(), helper.getLevel());
         thing.setItem(new ItemStack(RaftSurvival.PLASTIC.get()));
         thing.setPos(from.add(0, 0, 4));
+        // water under it, or it counts as washed up and vanishes
+        helper.setBlock(new BlockPos(3, 2, 7), Blocks.WATER);
         helper.getLevel().addFreshEntity(thing);
         player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(RaftSurvival.HOOK.get()));
         // a gentle throw: it falls short, comes back, and must bring the plastic along
